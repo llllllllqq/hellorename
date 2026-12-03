@@ -310,6 +310,9 @@ class MainActivity : AppCompatActivity() {
 
         binding.sendButton.setOnClickListener { onSendClicked() }
         binding.clearCacheButton.setOnClickListener { confirmClearCache() }
+        binding.helpButton.setOnClickListener {
+            startActivity(Intent(this, AboutActivity::class.java))
+        }
         binding.saveButton.setOnClickListener { onSaveClicked() }
         binding.pickButton.setOnClickListener { pickFile.launch(arrayOf("*/*")) }
         binding.allowExtCheck.setOnCheckedChangeListener { _, isChecked -> applyExtLock(!isChecked) }

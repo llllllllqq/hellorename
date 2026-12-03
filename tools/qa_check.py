@@ -27,6 +27,7 @@ EXPECTED_PACKAGE = "moe.hellorename"
 EXPECTED_MIN_SDK = 24
 EXPECTED_TARGET_SDK = 36
 EXPECTED_ACTIVITY = "moe.hellorename.MainActivity"   # namespace 决定，不随 applicationIdSuffix 变
+EXPECTED_ABOUT_ACTIVITY = "moe.hellorename.AboutActivity"
 EXPECTED_PROVIDER = "androidx.core.content.FileProvider"
 # androidx.core 会用 App 自己的 applicationId 声明一个 signature 级权限用于
 # ContextCompat.registerReceiver(RECEIVER_NOT_EXPORTED)；它不向任何外部应用授权，
@@ -36,6 +37,9 @@ FORBIDDEN_ENTRIES = re.compile(
     r"(^|/)(keystore\.properties|local\.properties)$|\.(jks|keystore|p12|pepk)$"
 )
 REQUIRED_ENTRIES = ("AndroidManifest.xml", "classes.dex", "resources.arsc")
+# 关于页文档：构建时由 tools/md2html.py 生成，页面内容必须真的在包里（不是占位文件）
+README_HTML_ENTRY = "assets/readme.html"
+README_MD_ENTRY = "assets/readme.md"
 
 PASS, FAIL, WARN, INFO = "PASS", "FAIL", "WARN", "INFO"
 results: list[tuple[str, str, str]] = []
@@ -106,6 +110,23 @@ def zip_checks(apk: str) -> None:
 
         missing = [n for n in REQUIRED_ENTRIES if n not in names]
         check(not missing, "APK 结构完整 (manifest/dex/arsc)", "缺少: " + ", ".join(missing))
+
+        # 关于页：README / LICENSE / 第三方许可 / 隐私都必须真的打进包里
+        if check(README_HTML_ENTRY in names, "APK 内打包了关于页文档 assets/readme.html"):
+            data = zf.read(README_HTML_ENTRY)
+            check(len(data) > 8192, "关于页 HTML 有实际内容（非占位）", f"{len(data)} 字节")
+            for marker, title in (
+                (b"<h2", "关于页 HTML 有标题结构"),
+                (b"MIT License", "关于页包含 MIT 许可证全文"),
+                (b"Apache License", "关于页包含 Apache-2.0 全文"),
+                (b'id="privacy"', "关于页包含隐私声明"),
+            ):
+                check(marker in data, title)
+            check(
+                b"<img" not in data and b"<script" not in data,
+                "关于页 HTML 不含远程图片 / 脚本（零网络、纯静态）",
+            )
+        check(README_MD_ENTRY in names, "APK 内含 README 原文（无 WebView 时兜底）")
 
         dex = [n for n in names if re.fullmatch(r"classes\d*\.dex", n)]
         add(INFO, "dex 文件", f"{len(dex)} 个: {', '.join(sorted(dex))}")
@@ -276,6 +297,24 @@ def manifest_checks(aapt2: str, apk: str, expected_authority: str) -> None:
         )
         check("android.intent.action.MAIN" in actions, "注册了 MAIN（可从启动器打开）")
         check("android.intent.category.LAUNCHER" in categories, "注册了 LAUNCHER")
+
+    # ---- about activity ----
+    about = None
+    for node in find_children(app, "activity"):
+        if attr_str(node["attrs"].get("name")) == EXPECTED_ABOUT_ACTIVITY:
+            about = node
+            break
+    if check(about is not None, f"存在 activity {EXPECTED_ABOUT_ACTIVITY}"):
+        assert about is not None
+        check(
+            attr_bool(about["attrs"].get("exported")) is not True,
+            "AboutActivity 不导出（只能从应用内部打开）",
+            f"exported={about['attrs'].get('exported')}",
+        )
+        check(
+            not find_children(about, "intent-filter"),
+            "AboutActivity 没有 intent-filter（不抢分享 / 打开方式）",
+        )
 
     # ---- provider ----
     provider = None

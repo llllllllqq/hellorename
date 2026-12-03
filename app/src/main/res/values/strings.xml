@@ -84,6 +84,12 @@
         <item quantity="other">Saved %1$d files to Downloads.</item>
     </plurals>
     <string name="toast_save_failed">Could not save the file.</string>
+    <string name="action_about">About and help</string>
+    <string name="about_title">About</string>
+    <string name="about_version">HelloRename %1$s</string>
+    <string name="about_source">README of this version · github.com/llllllllqq/hellorename</string>
+    <string name="about_readme_missing">This build has no bundled README.</string>
+    <string name="about_open_link_failed">No app can open this link.</string>
     <string name="action_clear_cache">Clear cache</string>
     <string name="clear_cache_title">Clear cached files?</string>
     <string name="clear_cache_message">Deletes every cached copy and delivery record except the file currently in use. Shares other apps are still reading may break.</string>

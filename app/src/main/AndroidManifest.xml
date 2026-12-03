@@ -79,6 +79,14 @@
             </intent-filter>
         </activity>
 
+        <!--
+            「关于 / 帮助」页：只在应用内部跳转，不导出、不注册任何 intent-filter，
+            外部应用无法直接拉起（也避免它出现在分享/打开方式的面板里）。
+        -->
+        <activity
+            android:name=".AboutActivity"
+            android:exported="false" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

@@ -8,7 +8,8 @@
 
 - 包名 `moe.hellorename`（QA 构建会加 `.debug` 后缀，避免和正式包冲突）；应用名 `HelloRename`，中文 `改名助手`。
 - 平台：`minSdk 24`、`compileSdk 36`、`targetSdk 36`；AGP **9.4.1**、Gradle **9.6.0**、Kotlin **2.4.21**、JDK **17**。
-- 单 Activity（`MainActivity`，`launchMode=singleTop`），没有自定义 View、没有 Compose。
+- 两个 Activity：`MainActivity`（`launchMode=singleTop`，四个入口都挂在它上面）和
+  `AboutActivity`（`exported=false`、没有 intent-filter，只能从顶栏问号进入）；没有自定义 View、没有 Compose。
 - 入口有四类：`MAIN/LAUNCHER`、`SEND`、`SEND_MULTIPLE`、`VIEW`（“打开方式”，与单文件分享共用 `loadSource`）；模式状态机是 `ShareMode.FILE / MULTI / TEXT / NONE`。VIEW 有三条 filter：显式 `content` scheme + `*/*`、只写 `*/*`（保留 file:/无 data 的匹配）、只写 `content` scheme 兜底 null type；都不能放行 `http(s)`。SEND 的 filter 绝不能带 scheme。
 - 目录：`app/src/main/java/moe/hellorename/`（业务代码）、`app/src/debug/`（仅测试用 provider）、`tools/`（体检脚本）、`.github/workflows/`（QA / 模拟器 / 发布）。
 
@@ -79,9 +80,9 @@ HOME=$PWD/.android-user android docs fetch \
   gh run view <run-id> --log | grep -E "构建版本|versionCode|PASS|FAIL"
   ```
 
-- 测试计数：JVM **88** 条、API 36 instrumentation **20** 条。增删测试后同步 README 与 CHANGELOG 里的数字。
+- 测试计数：JVM **88** 条、API 36 instrumentation **23** 条。增删测试后同步 README 与 CHANGELOG 里的数字。
 - **同 UID 陷阱**：`app/src/debug` 的 `TestFolderProvider` 和被测 App 同 UID，`ContentProvider.enforceReadPermissionInner()` 对同 UID 直接放行。所以 instrumentation 绿**不代表**跨应用 URI 授权在真机成立（文件夹分享就是这样：跨应用只给单 URI 授权时必然失败）。涉及跨应用授权的行为，必须真机取证后再下结论。
-- `qa_check.py` 的期望值：包名、versionName、`minSdk 24`、`targetSdk 36`、`MainActivity` exported + 四个 action（`SEND` / `SEND_MULTIPLE` / `VIEW` / `MAIN`）、`FileProvider` 配置、v2/v3 签名、证书 SHA-256、无残留密钥文件。
+- `qa_check.py` 的期望值：包名、versionName、`minSdk 24`、`targetSdk 36`、`MainActivity` exported + 四个 action（`SEND` / `SEND_MULTIPLE` / `VIEW` / `MAIN`）、`AboutActivity` 不导出且无 intent-filter、`assets/readme.html`（含 MIT / Apache-2.0 / 隐私段落，且无 `<img>` / `<script>`）与 `assets/readme.md`、`FileProvider` 配置、v2/v3 签名、证书 SHA-256、无残留密钥文件。
 
 ## 6. 发布流程
 
@@ -165,4 +166,5 @@ $HOME/Android/Sdk/build-tools/36.0.0/aapt2 dump badging .verify/v2.0.0/*.apk | h
 - 文本模式不要把正文和链接拼在一起，也不要把 CRLF 改成 LF（用户会拿它做逐字节对比）。
 - `ACTION_VIEW` 的 `*/*` filter 匹配不上 MIME 为 null 的 Intent（`IntentFilter.findMimeType(null)` 直接 false），要单独一条只声明 `content` scheme 的 filter 兜底；同一个 `<intent-filter>` 里多个 `<data>` 是“与”关系，不能合并成一条。
 - 只声明 MIME 的 filter 只会匹配 `content:` / `file:`（框架的 Data test 规则 4），`http(s)` 不会被接管；`file://` 能进来但零权限读不了，按“源文件不可用”报错即可。
+- **关于页的 README 是构建产物**：`assets/readme.html` / `assets/readme.md` 由 Gradle 任务 `generateReadmeHtml` 在构建时调用 `tools/md2html.py` 生成，不要提交、也不要手改；改 `README.md` / `LICENSE` / `THIRD_PARTY_NOTICES.md` / `PRIVACY.md` 后构建会自动重转，脚本自检（标题 / 代码块 / 表格行数）不过会让构建失败。关于页用系统 WebView 渲染，JS、file:/content: 访问、DOM storage 全关，只加载本地 HTML。
 - **WorkBuddy / HyperOS 的“打开方式”面板只显示少数槽位**：`com.tencent.workbuddy.app` 的 `c0.i`（`openFileExternally`）会给每个 `queryIntentActivities(VIEW)` 的候选各造一条显式 `ACTION_VIEW`，第一个当 chooser base intent，其余塞进 `EXTRA_INITIAL_INTENTS`；HyperOS 的 `com.android.intentresolver`（`ChooserActivityStubImpl`）只渲染前几个槽位，安装较晚的第三方应用永远不会出现在面板里（卸载一个在列表里的应用，后面的会补位）。manifest 改不动：第三方 filter 的 `priority` 被 AOSP 封顶为 0（`ComponentResolver.adjustPriority`），排序无法提升。唯一的绕过是让用户把本应用设为该类型的默认打开方式——WorkBuddy 有 `resolveActivity()` 命中默认应用就直接启动、不弹 chooser 的分支。取证：`adb shell cmd package query-activities --brief --query-flags 65536 -a android.intent.action.VIEW -c android.intent.category.DEFAULT -t <mime>` 对比面板项。

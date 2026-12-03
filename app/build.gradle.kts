@@ -1,4 +1,13 @@
+import java.io.File
+import java.io.IOException
 import java.util.Properties
+import org.gradle.api.DefaultTask
+import org.gradle.api.GradleException
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.TaskAction
 
 plugins {
     // AGP 9 使用 built-in Kotlin，不再 apply org.jetbrains.kotlin.android
@@ -100,6 +109,31 @@ android {
     }
 }
 
+/**
+ * 「关于」页的 README 是构建期快照：tag 构建时打包的就是那个 tag 提交里的 README。
+ * 由 tools/md2html.py（纯标准库）转换，挂到每个变体的 assets 上，产物是 assets/readme.html；
+ * 同时复制一份 README 原文，给没有 WebView 的设备做纯文本兜底。
+ */
+androidComponents {
+    onVariants { variant ->
+        val repo = rootProject.layout.projectDirectory
+        val taskName = "generateReadmeHtml" + variant.name.replaceFirstChar { it.uppercaseChar() }
+        val outputDir = layout.buildDirectory.dir("generated/readme/${variant.name}")
+        val readmeTask = tasks.register<GenerateReadmeHtmlTask>(taskName) {
+            readme.set(repo.file("README.md"))
+            license.set(repo.file("LICENSE"))
+            notices.set(repo.file("THIRD_PARTY_NOTICES.md"))
+            privacy.set(repo.file("PRIVACY.md"))
+            converter.set(repo.file("tools/md2html.py"))
+            outputDirectory.set(outputDir)
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(
+            readmeTask,
+            GenerateReadmeHtmlTask::outputDirectory,
+        )
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
@@ -120,4 +154,67 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
+}
+
+/**
+ * 调用 python3 + tools/md2html.py 生成关于页文档。
+ *
+ * 不用第三方 Markdown 库、也不把生成结果提交进仓库：README / LICENSE /
+ * THIRD_PARTY_NOTICES.md / PRIVACY.md 是唯一事实来源，构建时现转。
+ * 脚本内部会自检（标题数、代码块数、表格行数必须与源文件一致），失败即构建失败。
+ */
+abstract class GenerateReadmeHtmlTask : DefaultTask() {
+
+    @get:InputFile
+    abstract val readme: RegularFileProperty
+
+    @get:InputFile
+    abstract val license: RegularFileProperty
+
+    @get:InputFile
+    abstract val notices: RegularFileProperty
+
+    @get:InputFile
+    abstract val privacy: RegularFileProperty
+
+    @get:InputFile
+    abstract val converter: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDirectory: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val output = outputDirectory.get().asFile
+        output.mkdirs()
+        val target = File(output, "readme.html")
+        val command = listOf(
+            "python3",
+            converter.get().asFile.absolutePath,
+            "--readme", readme.get().asFile.absolutePath,
+            "--license", license.get().asFile.absolutePath,
+            "--notices", notices.get().asFile.absolutePath,
+            "--privacy", privacy.get().asFile.absolutePath,
+            "--out", target.absolutePath,
+        )
+        val process = try {
+            ProcessBuilder(command).redirectErrorStream(true).start()
+        } catch (error: IOException) {
+            throw GradleException(
+                "生成关于页需要 python3 与 tools/md2html.py：${error.message}",
+                error,
+            )
+        }
+        val log = process.inputStream.bufferedReader().readText()
+        val code = process.waitFor()
+        if (code != 0) {
+            throw GradleException("tools/md2html.py 失败（exit $code）：\n$log")
+        }
+        logger.lifecycle(log.trim())
+        if (!target.isFile || target.length() == 0L) {
+            throw GradleException("tools/md2html.py 没有生成 $target")
+        }
+        // 没有 WebView 的设备用这份纯文本兜底
+        readme.get().asFile.copyTo(File(output, "readme.md"), overwrite = true)
+    }
 }
