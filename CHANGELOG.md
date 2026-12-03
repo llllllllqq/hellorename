@@ -2,6 +2,26 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)；每个 `v*` tag 会由 GitHub Actions 自动构建并发布 APK。
 
+## [2.4.0] - 2026-12-03
+
+标题栏右侧多了一个问号：打开「关于 / 帮助」页。README 与许可证在构建时打包，跟安装包同源，不联网。
+
+### Added
+- **关于 / 帮助页**：`AboutActivity`（`exported=false`、没有 intent-filter）显示版本号、构建时打包的 README、MIT 许可证全文、第三方组件许可（Apache-2.0 全文）与隐私声明。README 里的徽章图片不加载，MIT 链接是页内 `#license` 锚点（离线也能读）；指向 GitHub 的链接交给系统浏览器。
+- **构建期文档生成**：`tools/md2html.py` + Gradle 任务 `generateReadmeHtml`，把 `README.md` / `LICENSE` / `THIRD_PARTY_NOTICES.md` / `PRIVACY.md` 转成 `assets/readme.html`（同时复制 `assets/readme.md` 给没有 WebView 的设备兜底）。转换器自带完整性自检（标题 / 代码块 / 表格行数必须与源文件一致），失败即构建失败。
+- **开源合规文档**：新增 `THIRD_PARTY_NOTICES.md`（androidx / Kotlin / Coroutines / Material 的归属与 Apache-2.0 全文）、`PRIVACY.md`、`SECURITY.md`、`CONTRIBUTING.md`；此前 APK 里没有任何许可证文本。
+- **instrumentation**：新增 3 条 API 36 用例（问号按钮在垃圾桶左侧、点击进入关于页并返回、打包内容与无 `<img>`/`<script>`、关于页 56dp 顶栏与版本行），门禁共 **23 条**。
+- **`qa_check.py`**：新增 `AboutActivity` 不导出且无 filter、`assets/readme.html`（≥8 KB、含 MIT / Apache-2.0 / 隐私，且无 `<img>`/`<script>`）与 `assets/readme.md` 断言。
+- **模拟器门禁**：浅色 / 深色各多截一张关于页截图（`uiautomator` 找到问号按钮后 `input tap`，因为 `AboutActivity` 不导出、`am start` 进不去）。
+
+### Changed
+- **版本号**：`versionName` 2.4.0，`versionCode` 最低 20（覆盖 v2.3.1 的 19）。
+- **README / AGENTS**：同步两个 Activity、测试计数、QA 检查项，以及「关于页是构建时快照」的已知限制。
+
+### Testing
+- JVM 仍 88 条；API 36 instrumentation 20 → **23** 条。
+- `tools/md2html.py` 本地跑通：README 的 8 个二级标题、5 个代码块、18 行表格全部对齐，输出里没有 `<img>` / `<script>`。
+
 ## [2.3.1] - 2026-11-13
 
 防御性小版本：把“打开方式”的 `content` scheme 显式写进 manifest，不改变框架语义，只是不再依赖框架的隐式推断。
