@@ -125,7 +125,7 @@ class AboutActivity : AppCompatActivity() {
             .replace("{{BG}}", hex(color(com.google.android.material.R.attr.colorSurface)))
             .replace("{{FG}}", hex(color(com.google.android.material.R.attr.colorOnSurface)))
             .replace("{{MUTED}}", hex(color(com.google.android.material.R.attr.colorOnSurfaceVariant)))
-            .replace("{{LINK}}", hex(color(com.google.android.material.R.attr.colorPrimary)))
+            .replace("{{LINK}}", hex(color(androidx.appcompat.R.attr.colorPrimary)))
             .replace("{{CODE_BG}}", hex(color(surfaceVariant)))
             .replace("{{BORDER}}", hex(color(outline)))
     }
