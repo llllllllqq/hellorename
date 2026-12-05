@@ -24,7 +24,7 @@
 
 ### D3: tag 构建缺少签名 Secrets 时直接失败，不退化成 debug 签名
 
-- **What**: Release job 第一步检查 `SIGNING_KEYSTORE_BASE64` 等 Secrets，缺了就 `::error::` 退出；解码后把证书 SHA-256 传给 `qa_check.py` 校验。
+- **What**: Release job 第一步检查四项签名 Secrets（keystore / store password / key alias / key password），缺任一就 `::error::` 退出；解码后把证书 SHA-256 传给 `qa_check.py` 校验。
 - **Why**: debug 签名的包不能覆盖安装正式版，发布出去用户只能卸载重装；宁可不发。
 - **Tradeoffs**: fork/本地手动触发无法直接发布（预期）。
 - **Watch out**: QA workflow 允许缺 Secrets（fork PR 正常现象），会用 `--allow-debug-cert`；两条路径的期望值不同，别抄错。

@@ -46,5 +46,5 @@ description: >-
 - 不改写历史：纠错靠新提交 + `SUPERSEDES`，不 amend/rebase/delete。
 - 不编造决策 ID、理由、取舍；不确定的写「待确认」，不要当既定事实。
 - 决策文件不写现状细节（那是地图的事）和变更日志。
-- 蒸馏完跑 `python3 tools/agents_check.py`；`Last distilled` 的日期与 HEAD 必须与当前仓库一致。
+- 蒸馏完跑 `python3 tools/agents_check.py`；`Last distilled` 记录**蒸馏时的基线 HEAD**（可以是旧提交，不要求等于当前 HEAD）与日期，格式必须匹配检查器。
 - 不提交、不 push，除非用户明确要求；提交时按 `commit-context` 把本次蒸馏作为 `knowledge-loop` 模块的记录。

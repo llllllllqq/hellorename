@@ -3,6 +3,8 @@
 > 静态现状快照，不是决策历史。设计理由见 `.agents/decisions/ci/release.md`。
 >
 > Verified: 2026-12-05（全量映射：通读 `build.yml`、`changelog_notes.py`、`qa.yml` 的签名/版本处理、`app/build.gradle.kts` 的版本默认值与签名接线、CHANGELOG 顶部结构；独立核验 12 条断言，全部 confirmed）
+>
+> Maintained: 2026-12-05（定点刷新：签名 Secrets 全查、tag 构建也跑结构自检）
 
 ## 职责
 
@@ -10,8 +12,8 @@
 
 ## 入口与关键类型
 
-- `build.yml`：`push tags ['v*']` + `workflow_dispatch`，`contents: write`。job `emulator-verify`（复用 `emulator-ui.yml`）与 `release`（`needs`）。
-- `Require signing secrets`：只查 `SIGNING_KEYSTORE_BASE64` 非空，缺失即失败。
+- `build.yml`：`push tags ['v*']` + `workflow_dispatch`，`contents: write`。job `emulator-verify`（复用 `emulator-ui.yml`）与 `release`（`needs`）。`release` 的 checkout 之后先跑 `tools/agents_check.py`（知识层结构自检，归 `knowledge-loop`）。
+- `Require signing secrets`：四项 Secrets（keystore / store password / key alias / key password）任一为空即失败。
 - `Decode signing keystore`：base64 → `$RUNNER_TEMP/release.jks`，`keytool` 取首个 `SHA256:` 去冒号转小写，输出 `cert`/`file`；还依赖 `SIGNING_STORE_PASSWORD`、`SIGNING_KEY_ALIAS`。
 - `Resolve version`：tag 时 `versionName` = tag 去 `v`，否则 `0.0.1-dev.<run>`；`versionCode` = run number，`< 20` 抬到 20；注释记录历史 tag→run 映射与「v2.4.0 必须能覆盖安装」。
 - `Build release APK`：`assembleRelease -PversionName -PversionCode`，签名四件套走环境变量。
@@ -22,7 +24,7 @@
 
 ## 数据流 / 生命周期
 
-tag 推送 → checkout/JDK/Gradle → 校验 Secrets → 算证书指纹 → 解析 name/code → 构建 → 收集 + 校验和 → `qa_check` → 上传 artifact → 若 tag 是 `refs/tags/v*` 则抽 notes 并创建/覆盖 Release。`release` 在 `emulator-verify` 绿后才开始；dispatch 无 tag，构建 + 体检后停。
+tag 推送 → checkout → 知识层结构自检 → JDK/Gradle → 校验 Secrets → 算证书指纹 → 解析 name/code → 构建 → 收集 + 校验和 → `qa_check` → 上传 artifact → 若 tag 是 `refs/tags/v*` 则抽 notes 并创建/覆盖 Release。`release` 在 `emulator-verify` 绿后才开始；dispatch 无 tag，构建 + 体检后停。
 
 ## 依赖（入向 / 出向）
 
@@ -43,13 +45,12 @@ tag 推送 → checkout/JDK/Gradle → 校验 Secrets → 算证书指纹 → �
 - **tag 就是 versionName**：tag 打错版本号就错；发布前必须 `HEAD == origin/main`、CI 绿、`git log` 确认。
 - `versionCode` = run number + floor 20；每次发版同步 `app/build.gradle.kts` 默认值、`build.yml` floor/注释、`CHANGELOG.md` 三处。
 - CHANGELOG 标题不被正则匹配时 notes 退化成「见 CHANGELOG.md」，**不报错**；脚本异常也被 `|| true` 吞。
-- Secrets 四件套必须齐全：`Require` 只查 keystore，密码/alias 缺失要到后面才报。
+- Secrets 四件套必须齐全：`Require` 在构建前统一校验，缺任何一个都会明确报错。
 - 证书指纹由 keystore 现算并与 `qa_check` 对比；换密钥要先改预期（README 里的 SHA-256 也要同步）。
 - Release 已存在时 `upload --clobber` 只换资产，不更新 notes/标题。
 
 ## 已知问题 / 技术债
 
-- `Require` 只校验一项 Secrets，与「四件套一致」的实际要求不匹配。
 - notes 失败被静默吞掉（`|| true` + 空正文回退），发版说明质量无门禁。
 - 版本号「三处一致」纯靠人工；步骤与校验清单见 `docs/release.md`。
 - README 已说明「tag 构建缺 Secrets 直接失败、QA 无 Secrets 退回 debug 签名」；本 workflow 与 Gradle 的 debug 回退行为一致（Gradle 在无签名配置时回退 debug，Release job 在缺 keystore 时提前失败）。

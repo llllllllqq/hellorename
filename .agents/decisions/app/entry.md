@@ -8,7 +8,7 @@
 
 ### D1: 一个 Activity 承接四类入口（MAIN / SEND / SEND_MULTIPLE / VIEW）
 
-- **What**: 只有 `MainActivity` 一个导出 Activity，注册六条 intent-filter：启动器、单文件分享、多文件分享、VIEW（显式 `content` + `*/*`）、VIEW（只写 `*/*`），另有一条只声明 `content` scheme 的 VIEW 兜底。
+- **What**: 只有 `MainActivity` 一个导出 Activity，注册五条常规 intent-filter（启动器、单文件分享、多文件分享、VIEW 显式 `content` + `*/*`、VIEW 只写 `*/*`），外加一条只声明 `content` scheme 的 VIEW 兜底，共六条。
 - **Why**: 分享面板、文件管理器、邮件附件、浏览器下载完成的「打开」最终都落到同一个「复制 → 改名 → 发送/保存」流程，没必要拆多个 Activity；`singleTop` 保证分享面板回到自己时复用同一个实例。
 - **Tradeoffs**: Manifest 的 filter 语义复杂，改动容易误伤（抢浏览器链接、丢掉 file:/无 MIME 的 VIEW）。
 - **Watch out**: 只声明 MIME 的 filter 只匹配 `content:`/`file:`；`*/*` 匹配不到 MIME 为 null 的 Intent（`findMimeType(null)` 直接 false），所以必须保留只声明 `content` scheme 的兜底 filter，且**不能与别的 `<data>` 合并**（同一 filter 内多个 `<data>` 是「与」）。

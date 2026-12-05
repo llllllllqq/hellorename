@@ -12,7 +12,7 @@ ID 里的 `/` 映射为子目录（`app/cache` → `.agents/maps/app/cache.md`�
 - `app/cache` — 缓存规则与磁盘操作：`CacheCleaner.kt`（TTL、活会话、空间预留、`isNoSpace`）与 `CacheStore.kt`（会话命名、扫描/清理、交付标记原子写、状态目录），以及 `MainActivity.kt` 里的调用点（会话登记/注销、`shouldCleanup` 节流、冷启动与空间不足时的强制清理、手动清空按钮）。`shared/` 目录名与 `file_paths.xml` 的耦合由 `CacheStore` 的注释钉住。
 - `app/naming` — 文件名处理：`FileNameUtils.kt` 中除保存 MIME 以外的部分——拆分/清洗（非法字符、bidi、C0/C1）、UTF-8 字节截断（240 B）、扩展名锁定与 12 字符上限、时间戳默认名、Toast 省略。`chooseSaveMime`/`mimeForSaving` 归 `app/save`。
 - `app/digest` — 校验值计算：`FileDigestUtils.kt`（`FileChecksums`、`hashFile` 的 MD5/SHA-1/SHA-256 单次回读、零读保护、`toHex`）。
-- `app/ui` — 界面资源与视觉规则：`app/src/main/res/`（`layout/activity_main.xml`、`layout/activity_about.xml`、`values*/strings.xml`、主题、颜色、图标、`xml/file_paths.xml` 除外的 drawable）、顶栏 56dp、系统 ActionBar 关闭、深浅色两套默认配色、Android 15+ edge-to-edge 的 inset 约定。`applyEdgeToEdge` 的代码分属 `app/entry`/`app/about`；资源与规则归本模块，CI 的 UI 门禁见 `test/instrumentation`。
+- `app/ui` — 界面资源与视觉规则：`app/src/main/res/` 下的布局（`activity_main.xml`、`activity_about.xml`）、`values*`（字符串/主题/颜色）、图标与 drawable；`xml/file_paths.xml` 归 `app/share-io`。另含顶栏 56dp、系统 ActionBar 关闭、深浅色两套默认配色、Android 15+ edge-to-edge 的 inset 约定。`applyEdgeToEdge` 的代码分属 `app/entry`/`app/about`；资源与规则归本模块，CI 的 UI 门禁见 `test/instrumentation`。
 - `app/about` — 关于/帮助页：`AboutActivity.kt`（WebView 加固、主题色注入、README 锚点与远程链接分流、资产缺失兜底、版本号读取）；`activity_about.xml` 归 `app/ui`，README→HTML 的生成管线归 `build/docgen`。
 
 ## 构建与发布（build/、ci/）

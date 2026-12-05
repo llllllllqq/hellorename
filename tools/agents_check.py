@@ -25,7 +25,6 @@ SKILLS = ROOT / ".agents" / "skills"
 MODULES_FILE = ROOT / ".agents" / "MODULES.md"
 
 MAP_MAX_BYTES = 8192
-MAP_WARN_BYTES = int(MAP_MAX_BYTES * 0.8)  # 约 80% 预算
 DECISION_MAX_BYTES = 8192
 MODULES_MAX_BYTES = 16384
 
@@ -50,7 +49,10 @@ REQUIRED_DOCS = [
 
 MODULE_RE = re.compile(r"^-\s+`([a-z0-9][a-z0-9/-]*)`\s+—\s+(.+)$")
 VERIFIED_RE = re.compile(r"^> Verified: \d{4}-\d{2}-\d{2}", re.MULTILINE)
-DISTILLED_RE = re.compile(r"^> Last distilled: \d{4}-\d{2}-\d{2}", re.MULTILINE)
+# 决策文件头固定为 `> Last distilled: YYYY-MM-DD（HEAD = <短 sha>）`
+DISTILLED_RE = re.compile(
+    r"^> Last distilled: \d{4}-\d{2}-\d{2}[（(]HEAD = [0-9a-f]{7,40}[）)]", re.MULTILINE
+)
 TITLE_RE = re.compile(r"^# .+（([a-z0-9][a-z0-9/-]*)）Map\s*$", re.MULTILINE)
 DECISION_TITLE_RE = re.compile(r"^# .+（([a-z0-9][a-z0-9/-]*)）Decisions\s*$", re.MULTILINE)
 # 任何 path:line 引用（本仓库的代码/脚本/配置/文档扩展名）
@@ -128,32 +130,48 @@ def check_map(module_id: str, report: Report, max_bytes: int, warn_bytes: int) -
     elif size > warn_bytes:
         report.warn(f"{rel} 已用 {size}/{max_bytes} B 预算（>80%），考虑压缩或拆分")
     text = read_text(path)
-    title = TITLE_RE.search(text)
+    lines = text.splitlines()
+    first_line = next((line.strip() for line in lines if line.strip()), "")
+    title = TITLE_RE.match(first_line)
     if not title:
         report.error(f"{rel} 第一行应为 `# <中文名>（{module_id}）Map`")
     elif title.group(1) != module_id:
         report.error(f"{rel} 标题里的模块 ID 与注册表不一致: {title.group(1)} != {module_id}")
     if not VERIFIED_RE.search(text):
         report.error(f"{rel} 缺少 `> Verified: YYYY-MM-DD（…）` 行")
-    if f".agents/decisions/{module_id}.md" not in text:
-        report.warn(f"{rel} 引言里没有指向 `.agents/decisions/{module_id}.md`")
+    decision_ref = f".agents/decisions/{module_id}.md"
+    if decision_ref not in text:
+        report.warn(f"{rel} 引言里没有指向 `{decision_ref}`")
+    elif not module_path(module_id, DECISIONS).is_file():
+        report.warn(f"{rel} 指向的 `{decision_ref}` 不存在（决策可选，但链接不应悬空）")
+
+    h2_lines: list[tuple[int, str]] = [
+        (index, line[3:].strip())
+        for index, line in enumerate(lines)
+        if line.startswith("## ")
+    ]
     heading_positions: dict[str, int] = {}
-    for index, line in enumerate(text.splitlines()):
-        if line.startswith("## "):
-            heading_positions.setdefault(line[3:].strip(), index)
+    for index, name in h2_lines:
+        if name in heading_positions:
+            report.warn(f"{rel} 二级标题 `## {name}` 重复")
+        heading_positions.setdefault(name, index)
     for heading in MAP_HEADINGS:
         if heading not in heading_positions:
             report.error(f"{rel} 缺少二级标题 `## {heading}`")
-    if "依赖（入向 / 出向）" in heading_positions:
-        start = heading_positions["依赖（入向 / 出向）"]
-        later = [
-            line[4:].strip()
-            for line in text.splitlines()[start + 1 :]
-            if line.startswith("#### ") is False and line.startswith("### ")
-        ]
+    if all(heading in heading_positions for heading in MAP_HEADINGS):
+        ordered = sorted(MAP_HEADINGS, key=lambda heading: heading_positions[heading])
+        if ordered != MAP_HEADINGS:
+            report.error(f"{rel} 章节顺序与模板不一致: {' / '.join(ordered)}")
+
+    dep = "依赖（入向 / 出向）"
+    if dep in heading_positions:
+        start = heading_positions[dep]
+        end = next((index for index, _name in h2_lines if index > start), len(lines))
+        subheadings = {line[4:].strip() for line in lines[start + 1 : end] if line.startswith("### ")}
         for sub in MAP_SUBHEADINGS:
-            if sub not in later:
+            if sub not in subheadings:
                 report.error(f"{rel} 的「依赖」一节缺少 `### {sub}`")
+
     hit = PATH_LINE_RE.search(text)
     if hit:
         report.error(f"{rel} 含行号引用（会漂移，改成函数/文件名描述）: {hit.group(0)}")
@@ -168,7 +186,8 @@ def check_decision(module_id: str, report: Report) -> None:
     if size > DECISION_MAX_BYTES:
         report.warn(f"{rel} 超过 {DECISION_MAX_BYTES} B，考虑压缩或拆分")
     text = read_text(path)
-    title = DECISION_TITLE_RE.search(text)
+    first_line = next((line.strip() for line in text.splitlines() if line.strip()), "")
+    title = DECISION_TITLE_RE.match(first_line)
     if not title:
         report.error(f"{rel} 第一行应为 `# <中文名>（{module_id}）Decisions`")
     elif title.group(1) != module_id:

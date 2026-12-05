@@ -24,7 +24,7 @@
   `MODULE / WHY / ALTERNATIVES / CHOSEN / TRADEOFFS / RISKS`，替换旧决策时加 `SUPERSEDES`。
 - 没修的问题/技术债写进对应地图的「已知问题 / 技术债」或「待验证」，修好就移除；值得长期记住的坑写进「不变量与坑」。
 - 跨变更的参考信息（测试计数、门禁、已知 flaky、取证条件、发布产物摘要）放 `docs/milestones.md`。
-- 改完跑 `python3 tools/agents_check.py` 做结构自检（QA 也会跑；坏掉的索引/超限地图会直接失败）。
+- 改完跑 `python3 tools/agents_check.py` 做结构自检（QA 与发布 workflow 也会跑；坏掉的索引/超限地图会直接失败）。
 
 ## 1. 硬约束（违反就不要提交）
 

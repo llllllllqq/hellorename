@@ -15,7 +15,7 @@
 
 1. **QA**（push `main` / PR）：`gradle test` → `lintRelease` + `tools/lint_summary.py` 门禁 → `tools/agents_check.py` 知识层结构自检 → `assembleRelease`（`.debug` 包名）→ `tools/qa_check.py` 体检。
 2. **emulator-ui**（QA 与发布共用）：API 36 AVD（x86_64，`default` target）跑 instrumentation；覆盖顶栏 56dp/单标题/深浅色、关于页、主流程、多文件、文本、未知兜底、文件夹转文本。测试后上传 grep 截图与 UI dump 作为 artifact。
-3. **Release**（push `v*`）：`needs: emulator-verify`，签名 Secrets 必须齐全（缺了直接失败），构建/体检/发布；Release notes 由 `tools/changelog_notes.py` 按 tag 从 CHANGELOG 抽取。
+3. **Release**（push `v*`）：checkout 后先跑知识层结构自检，`needs: emulator-verify`，签名 Secrets 必须齐全（缺了直接失败），构建/体检/发布；Release notes 由 `tools/changelog_notes.py` 按 tag 从 CHANGELOG 抽取。
 
 CI 固定环境：JDK 17、Gradle 9.6.0（`gradle/actions/setup-gradle` 安装，仓库无 wrapper）、AGP 9.4.1、Kotlin 2.4.21、compileSdk/targetSdk 36、minSdk 24。模拟器：API 36、`x86_64`、`-no-window -gpu swiftshader_indirect -no-snapshot`，KVM 由 workflow 开权限。
 
@@ -30,7 +30,7 @@ CI 固定环境：JDK 17、Gradle 9.6.0（`gradle/actions/setup-gradle` 安装�
 
 这些值会随版本变化：发布后把新的证书/包信息补到这里，旧值不用删（带版本号即可）。
 
-知识层结构的机械自检（`tools/agents_check.py`）已随 QA 上线：run 47525038431 起，索引不一致 / 地图缺段或超预算 / 行号引用会让 QA 直接红。
+知识层结构的机械自检（`tools/agents_check.py`）已随 QA 与 Release 上线：索引不一致 / 地图缺段、乱序或超预算 / 行号引用 / 决策头格式错误都会让对应 workflow 直接红。
 
 ## 已知 flaky 与验证盲区
 

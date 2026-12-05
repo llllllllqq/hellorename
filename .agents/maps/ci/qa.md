@@ -3,6 +3,8 @@
 > 静态现状快照，不是决策历史。设计理由见 `.agents/decisions/ci/qa.md`。
 >
 > Verified: 2026-12-05（全量映射：读 qa.yml、qa_check.py、lint_summary.py，对照 emulator-ui.yml/build.yml/app build，核验 CI run 47522179436 日志；15 条断言 confirmed）
+>
+> Maintained: 2026-12-05（定点刷新：修正「tag 发布不依赖 QA」的表述，补充 Release 侧自检）
 
 ## 职责
 
@@ -54,7 +56,7 @@ main push / PR / 手动触发时跑 JVM 单测、Lint（脚本门禁）、构建
 - versionCode 只记 INFO 不校验；QA 的 `-PversionCode=${GITHUB_RUN_NUMBER}` 可能小于 release floor 20（floor 只在 `ci/release`）。
 - minSdk/targetSdk 解析失败、native 库、强制硬件特性只是 WARN，门禁放过。
 - 无 Secrets 时签名门禁放行 debug 证书且不比对；keytool 管道无 `pipefail`，解析为空也退化成 `--allow-debug-cert`。
-- README 说「任何一项失败就不发版」，但 tag 发布不依赖 QA workflow。
+- tag 发布不消费 QA workflow（只 `needs` 模拟器并自己跑 `qa_check.py`）；知识层自检因此也在 Release workflow 里跑一遍，避免 tag 指向未过 QA 的提交时漏检。
 - lint 报告与 APK 路径硬编码，改变体名/构建类型要同步 workflow。
 
 ## 待验证

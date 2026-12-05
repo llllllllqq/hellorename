@@ -90,7 +90,7 @@ HelloRename 就是干这件事的：
 
 ### 云端（推荐，本仓库就是这么发的包）
 
-- 推到 `main` / 开 PR → `QA` workflow：单元测试 → Lint 门禁 → 构建 release APK → APK 出厂体检；同时并行跑云端模拟器 UI 验证。QA 产物带 `.debug` 包名后缀（`moe.hellorename.debug`），可以和正式包同时装在手机上。
+- 推到 `main` / 开 PR → `QA` workflow：单元测试 → Lint 门禁 → 知识层结构自检 → 构建 release APK → APK 出厂体检；同时并行跑云端模拟器 UI 验证。QA 产物带 `.debug` 包名后缀（`moe.hellorename.debug`），可以和正式包同时装在手机上。
 - 打 `v*` tag → `Release APK` workflow：**先跑云端模拟器 UI 验证** → 要求签名 Secrets → 构建 → 体检 → 创建 Release（附 APK 与 `SHA256SUMS.txt`，说明自动取自 `CHANGELOG.md`）。
 
 ### 云端模拟器验证（发布前硬门槛）

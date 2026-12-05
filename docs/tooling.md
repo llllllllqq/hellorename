@@ -62,7 +62,7 @@ curl -sS "https://android.googlesource.com/platform/frameworks/base/+/refs/heads
 ## 结构自检与静态检查
 
 ```bash
-python3 tools/agents_check.py        # 模块注册表/地图/决策的索引与格式自检（QA 也会跑）
+python3 tools/agents_check.py        # 模块注册表/地图/决策的索引与格式自检（QA 与发布 workflow 也会跑）
 python3 -m py_compile tools/*.py     # 工具脚本语法检查（不下载依赖）
 python3 tools/qa_check.py app/build/outputs/apk/release/app-release.apk \
   --expect-cert-sha256 3682cce6d8fbf859b9b0a90ef8818acc747c82bb5f9d97418a4e6749cb6ccaca
