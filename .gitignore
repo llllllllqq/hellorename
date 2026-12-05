@@ -1,6 +1,8 @@
 # ---- 构建产物 ----
 .gradle/
-build/
+# 只忽略仓库根构建目录。不能写成 build/：那会连带忽略 .agents/maps/build/
+# 这类知识目录（地图/决策），导致它们进不了仓库、CI 读不到。
+/build/
 app/build/
 captures/
 .externalNativeBuild/
