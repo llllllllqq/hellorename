@@ -171,8 +171,14 @@ class Converter:
             # 仓库内文档：转成页内锚点，离线也能点开
             href = IN_PAGE_ANCHORS[href]
         elif not re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", href) and not href.startswith("#"):
-            # 其它相对路径：转成 GitHub 上的绝对地址
-            href = REPO + "/blob/main/" + href.lstrip("./")
+            # 其它相对路径：转成 GitHub 上的绝对地址。
+            # 只剥掉开头的 "./" 与前导 "/"，不能直接用 lstrip("./")——那会把
+            # ".agents/xxx" 这类点目录的点一起吃掉，生成不存在的链接。
+            relative = href
+            while relative.startswith("./"):
+                relative = relative[2:]
+            relative = relative.lstrip("/")
+            href = REPO + "/blob/main/" + relative
         return self._token('<a href="' + html.escape(href) + '">' + self.inline(label) + "</a>")
 
     # ---------------------------------------------------------------- 块级
