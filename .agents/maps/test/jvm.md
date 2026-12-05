@@ -49,7 +49,7 @@
 - `CacheCleanerTest` 已 514 行/32 条，同时覆盖规则层与磁盘层，是最大测试文件；拆分时要保持 88 总数与文档同步。
 - 未覆盖 `MainActivity`/`AboutActivity` 等 UI 逻辑，那些归 `test/instrumentation`。
 - `locateFilePaths()` 的“向上找”对 AGP/IDE 工作目录变化敏感（失败信息已写明）。
-- 根 AGENTS 要求改完跑 `python3 tools/agents_check.py`（QA 也会跑）：它只检查知识层结构，不跑这些单测；单测本身仍由 QA 的 `gradle test` 保证。
+- 根 AGENTS 要求改完跑 `python3 tools/agents_check.py`（QA 与发布 workflow 都会跑）：它只检查知识层结构，不跑这些单测；单测本身仍由 QA 的 `gradle test` 保证。
 
 ## 待验证
 

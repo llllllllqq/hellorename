@@ -26,7 +26,10 @@ def extract(version: str, changelog_path: str) -> str:
         if line.startswith("## "):
             if collecting:
                 break
-            collecting = bool(re.match(rf"##\s*\[?v?{re.escape(version)}\]?", line))
+            # 版本号后必须是非版本字符，否则 2.4.0 会误匹配 ## [2.4.0.1] / ## 2.4.0-dev
+            collecting = bool(
+                re.match(rf"##\s*\[?v?{re.escape(version)}\]?(?![0-9A-Za-z._-])", line)
+            )
             continue
         if collecting:
             out.append(line)

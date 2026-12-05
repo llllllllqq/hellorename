@@ -79,13 +79,13 @@ tools/                     # md2html / qa_check / lint_summary / changelog_notes
 ## 构建与发布链路
 
 ```
-push main / PR ──► QA: gradle test → lintRelease（lint_summary 门禁）→ assembleRelease(.debug) → qa_check.py
+push main / PR ──► QA: gradle test → lintRelease（lint_summary 门禁）→ agents_check.py → assembleRelease(.debug) → qa_check.py
                 └─► emulator-ui: API 36 AVD connectedDebugAndroidTest + 截图/UI dump
-push v* tag ─────► emulator-verify（needs）──► 构建/签名/体检 ──► 创建 Release（版本号来自 tag + run number）
+push v* tag ─────► emulator-verify（needs）──► agents_check.py → 构建/签名/体检 ──► 创建 Release（版本号来自 tag + run number）
 ```
 
 - 本地不跑 Gradle、不产包；所有验证靠 GitHub Actions（见 `docs/milestones.md`）。
-- 发布是「模拟器门禁 + 体检」双闸门：任何一项不过都不会产出 Release。
+- 发布是「模拟器门禁 + 结构自检 + APK 体检」三重闸门：任何一项不过都不会产出 Release。
 - `versionName` 来自 tag（去 `v`），`versionCode` 用 CI run number（有 floor），详见 `docs/release.md`。
 
 ## 下一步读什么
