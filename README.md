@@ -146,13 +146,13 @@ keytool -genkeypair -v -keystore hellorename-release.jks -alias hellorename \
 base64 -w0 hellorename-release.jks   # 粘到 SIGNING_KEYSTORE_BASE64
 ```
 
-未配置这些 Secrets 时，release 会自动退回 debug 签名，CI 依旧能出包（仅供自测）。
+**发布（tag）构建要求这四个 Secrets 齐全**，缺了会直接失败，避免发出 debug 签名的包；日常 QA 构建在 fork PR 上没有 Secrets 时会退回 debug 签名（正常现象，仅供自测）。
 
 ### 本地
 
 ```bash
 cp keystore.properties.example keystore.properties   # 填自己的路径与口令，已被 gitignore
-gradle assembleRelease                               # 或 ./gradlew assembleRelease
+gradle assembleRelease                               # 仓库没有 Gradle wrapper，需本机装 Gradle 9.6.0
 # 产物：app/build/outputs/apk/release/app-release.apk
 ```
 
@@ -189,6 +189,23 @@ gradle connectedDebugAndroidTest   # 需要模拟器或真机；API 36 门禁，
 - 手动“清空缓存”会覆盖上面两条保温规则：除当前会话外全部删除，可能让其他应用正在读取的旧分享失效（确认框里有提示）。
 - 关于页的文档是**构建时快照**：只随新版本更新，不联网拉取；README 只有中文原文，徽章图片不显示，指向 GitHub 的链接需要联网。
 - SAF 保存路径只在 Android 7–9 使用；多文件在该区间改用目录选择器（`ACTION_OPEN_DOCUMENT_TREE`），在选中的目录里逐个创建文档。API 36 模拟器门禁覆盖 MediaStore 的单文件、多文件、文本、未知兜底和“文件夹转纯文本”；`wt` 回退、截断、取消清理和 API 28 的 SAF 写入仍靠代码审查 + 人工验证。
+
+## 仓库结构
+
+项目全程由 AI 开发，仓库里除了产品代码还有一层与代码解耦的「知识层」，改代码前先读它，不必把整个仓库塞进上下文：
+
+| 想看什么 | 去哪里 |
+| --- | --- |
+| 模块注册表（改哪块先看这里） | [`.agents/MODULES.md`](.agents/MODULES.md) |
+| 某模块「现在怎么运作」 | [`.agents/maps/`](.agents/maps/) |
+| 某模块「为什么这么设计」 | [`.agents/decisions/`](.agents/decisions/) |
+| 架构总览与数据流 | [`docs/design.md`](docs/design.md) |
+| 测试计数、CI 门禁、已知盲区 | [`docs/milestones.md`](docs/milestones.md) |
+| 环境与常用命令 | [`docs/tooling.md`](docs/tooling.md) |
+| 发版步骤与产物校验 | [`docs/release.md`](docs/release.md) |
+| 历史轮次（冻结） | [`docs/rounds/`](docs/rounds/) |
+
+给 agent 的硬约束与知识闭环规则在 [`AGENTS.md`](AGENTS.md)；`.agents/`、`docs/` 的结构与索引一致性由 `tools/agents_check.py` 在 CI 里机械检查。改代码/文档后请按 `AGENTS.md` 第 0 节更新对应地图或决策。
 
 ## License
 
