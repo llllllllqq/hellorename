@@ -51,7 +51,6 @@
 
 ## 已知问题 / 技术债
 
-- `docs/design.md` 模块表把「保存 MIME」列在 `app/naming`，与 MODULES（归 `app/save`）不一致；以 MODULES 为准。
 - `takeCodePoints`/`takeLastCodePoints` 为 public，只被本文件与单测使用。
 - 扩展名无字符白名单：任意 Unicode（含 emoji）都能当扩展名，MIME 推断落到 `application/octet-stream`。
 - `MAX_NAME_LENGTH` 150 在 README 没单独说明（只写 240 字节、「中文约 78 字」）。
