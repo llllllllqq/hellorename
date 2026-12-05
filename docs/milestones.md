@@ -27,6 +27,7 @@ CI 固定环境：JDK 17、Gradle 9.6.0（`gradle/actions/setup-gradle` 安装�
 - `assets/readme.html` 42,749 B（构建产物，随 README 变化）
 - `AboutActivity exported=false`、无 intent-filter
 - `sha256sum -c SHA256SUMS.txt` 通过
+- 2026-12-05 重发：重跑原 Release workflow（run 47088036705 attempt 2），versionCode 保持 **26**、versionName/证书不变；重构建后 APK SHA-256 变为 `dbe743acd266a8a223ada9a87f1b55b8c1ab119d0d7d4fb5401479d56c92646a`（原 `b0c94e0b…c6ebb2`），`SHA256SUMS.txt` 已覆盖，下载后 `sha256sum -c`、aapt2 badging、apksigner 均通过；关于页仍是 tag 版 README（`assets/readme.html` 42,749 B、不含后续新增的「仓库结构」一节）。
 
 这些值会随版本变化：发布后把新的证书/包信息补到这里，旧值不用删（带版本号即可）。
 
