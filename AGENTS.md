@@ -88,6 +88,21 @@ HOME=$PWD/.android-user android docs fetch \
 
 **只有用户明确说“发版 / 发布 / 打个 tag”才做。** 用户说“只分析”就只分析，不动代码、不提交。
 
+### 多机维护：动手前先同步（日常改动同样适用）
+
+本项目在多台机器上同时维护，本地 `main` 可能落后于远端。**禁止在旧基线上改完就直接合并 / 发版。**
+
+1. 动手前先 `git fetch origin`，比较 `origin/main`：
+   ```bash
+   git fetch origin
+   git log --oneline HEAD..origin/main   # 有输出 = 本地落后，先处理
+   ```
+2. 有差异就把工作分支 **rebase 到 `origin/main`**（或明确合并），解决冲突后重新跑 CI，绿了再继续。
+3. 推送 `main` 之前再 fetch 一次，确认没有新提交（`git status -sb` 显示没有 `behind`）再 push；被抢先就重复第 2 步。
+4. 打 tag 前确认 `HEAD == origin/main` 且 CI 已绿；tag 只打在已推送、已验证的提交上，发现落后先 rebase 重跑 CI，再打 tag。
+
+### 发版步骤
+
 1. 改版本号（三处必须一致）：
    - `app/build.gradle.kts` 的 `appVersionName` / `appVersionCode` 默认值；
    - `.github/workflows/build.yml` 里 `CODE` 的 floor 和那行注释（覆盖安装的最低 versionCode）；
@@ -133,6 +148,7 @@ HOME=$PWD/.android-user android docs fetch \
 - 提交信息用中文 + 前缀：`fix:` / `feat:` / `test:` / `docs:` / `release:`；一次提交只做一件事。
 - 不提交 APK、`*.jks`、`keystore.properties`、`local.properties`、`.verify/` 里的分析产物；`.android-user/`、`.tooling/`、`.verify/` 已在 ignore 列表里，别改。
 - 不 force push、不重写已发布的 tag、不动 `main` 历史。
+- 多机维护：动手前先 `git fetch origin` 并比较 `origin/main`；本地落后就先 rebase 再跑 CI，push 前再 fetch 一次（见 §6）。
 - 用户说“只分析 / 先别改”时：只读代码、查文档、给结论和取证命令，不动代码不提交。
 
 ## 9. 常用命令
