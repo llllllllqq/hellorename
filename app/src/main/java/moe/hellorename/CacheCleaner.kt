@@ -117,6 +117,17 @@ object CacheCleaner {
         return minOf(MAX_UNKNOWN_STREAM_BYTES, available)
     }
 
+    /**
+     * 一次复制允许写入的字节上限。
+     *
+     * 已知大小也必须设上限：`OpenableColumns.SIZE` 由发送方 Provider 提供，完全可以谎报成
+     * 1 字节再狂发数据。旧实现对“已知大小”直接给 -1（不限），一次分享就能把内部存储写满。
+     * 现在按声明值封顶，实际流更长时由 [StreamCopier] 判 TOO_LARGE 失败，已有空间预检兜底；
+     * 真实文件的大小与声明值一致，正常保存不受影响。
+     */
+    fun copyLimit(declaredBytes: Long, freeBytes: Long): Long =
+        if (declaredBytes > 0L) declaredBytes else maxBytesForUnknownStream(freeBytes)
+
     /** 写入失败是不是“空间不足”引起的（各 ROM 的异常文案不一致，这里按关键词认） */
     fun isNoSpace(error: Throwable): Boolean {
         var current: Throwable? = error

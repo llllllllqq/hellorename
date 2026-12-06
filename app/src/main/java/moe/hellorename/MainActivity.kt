@@ -291,14 +291,8 @@ class MainActivity : AppCompatActivity() {
             if (!operations.isCurrent(generation) || mode != ShareMode.MULTI || multiUris.isEmpty()) {
                 return@registerForActivityResult
             }
-            try {
-                contentResolver.takePersistableUriPermission(
-                    tree,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-                )
-            } catch (_: Throwable) {
-                // 只是没跨进程持久化，当前这次写入仍然有临时授权
-            }
+            // 只用本次返回的临时授权写完；不 takePersistableUriPermission（永久授权没有必要，
+            // 还会让应用长期持有用户目录的读写权限）
             startMultiTreeSave(tree, generation)
         }
 
@@ -1695,12 +1689,9 @@ class MainActivity : AppCompatActivity() {
             cleanupCache(force = true)
             if (!CacheCleaner.hasRoomFor(writableSpace(dir), need)) return CopyOutcome.NO_SPACE
         }
-        // 已知大小按实际大小校验；未知/报 0 的流用 2GB 与“剩余空间 - 动态预留”的较小值兜底。
-        val maxBytes = if (need > 0L) {
-            -1L
-        } else {
-            CacheCleaner.maxBytesForUnknownStream(writableSpace(dir))
-        }
+        // 已知大小也按声明值封顶：SIZE 是发送方 Provider 报的，可能谎报（见 CacheCleaner.copyLimit）；
+        // 未知/报 0 的流用 2GB 与“剩余空间 - 动态预留”的较小值兜底。
+        val maxBytes = CacheCleaner.copyLimit(need, writableSpace(dir))
         return copyUriToFile(uri, target, cancelled, maxBytes, generation)
     }
 
@@ -2309,7 +2300,9 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * Android 7–9 没有 MediaStore.Downloads，也不能一次 CREATE_DOCUMENT 建多个文档：
-     * 让用户选一个目录，再逐个 createDocument。目录授权只用于当前这次保存。
+     * 让用户选一个目录，再逐个 createDocument。目录授权只用于当前这次保存：
+     * 刻意不申请 FLAG_GRANT_PERSISTABLE_URI_PERMISSION、也不 takePersistableUriPermission，
+     * 否则会长期持有用户目录的读写授权，与「零权限」的产品承诺冲突。
      */
     private fun launchMultiTreePicker(generation: Long) {
         multiAwaitingTree = true
@@ -2320,8 +2313,7 @@ class MainActivity : AppCompatActivity() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
             addFlags(
                 Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
-                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION,
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
             )
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 putExtra(DocumentsContract.EXTRA_INITIAL_URI, downloadsDocumentUri())
@@ -2435,6 +2427,8 @@ class MainActivity : AppCompatActivity() {
                 null,
             )
             if (updated <= 0) throw IOException("IS_PENDING update returned $updated")
+            // 已经转正：销毁 / 取消不能再删它（见 saveViaMediaStore 的同类处理）
+            pendingMediaUri = null
             success = true
             true
         } catch (_: Throwable) {
@@ -2568,6 +2562,9 @@ class MainActivity : AppCompatActivity() {
 
         saveJob = lifecycleScope.launch {
             var out: Uri? = null
+            // 成品一旦转正（IS_PENDING=0）就不能再删：界面被销毁 / 取消时，
+            // 用户要的是「文件已经在 Downloads 里」，而不是一个被回滚掉的半成品。
+            var published = false
             try {
                 val result = withContext(Dispatchers.IO) {
                     insertIntoDownloads(source, displayName, mime, { !operations.isCurrent(generation) }) { uri ->
@@ -2580,7 +2577,17 @@ class MainActivity : AppCompatActivity() {
                 binding.progress.visibility = View.GONE
                 when (result) {
                     is SaveResult.Success -> {
-                        withContext(Dispatchers.IO) { markDelivered(source) }
+                        published = true
+                        // 转正后立刻摘掉「待清理」标记，onDestroy 的 cancelOperations 不能再删它
+                        pendingMediaUri = null
+                        try {
+                            withContext(Dispatchers.IO) { markDelivered(source) }
+                        } catch (cancel: CancellationException) {
+                            throw cancel
+                        } catch (error: Throwable) {
+                            // 交付标记只决定缓存按哪个 TTL 保温，写失败不该把一次成功的保存报成失败
+                            Log.w(TAG, "mark delivered threw after save", error)
+                        }
                         handedOutPaths.add(source.absolutePath)
                         finishWithToast(
                             getString(R.string.toast_saved, FileNameUtils.ellipsizeForToast(displayName)),
@@ -2601,10 +2608,14 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
             } catch (cancel: CancellationException) {
-                withContext(NonCancellable + Dispatchers.IO) { out?.let { deleteMedia(it) } }
+                withContext(NonCancellable + Dispatchers.IO) {
+                    if (!published) out?.let { deleteMedia(it) }
+                }
                 throw cancel
             } catch (_: Throwable) {
-                withContext(NonCancellable + Dispatchers.IO) { out?.let { deleteMedia(it) } }
+                withContext(NonCancellable + Dispatchers.IO) {
+                    if (!published) out?.let { deleteMedia(it) }
+                }
                 if (operations.isCurrent(generation)) {
                     wasSaving = false
                     binding.progress.visibility = View.GONE
@@ -2670,6 +2681,8 @@ class MainActivity : AppCompatActivity() {
                 null,
             )
             if (updated <= 0) throw IOException("IS_PENDING update returned $updated")
+            // 已经转正：从这里起它不是「可清理的半成品」，销毁 / 取消都不能删
+            pendingMediaUri = null
             success = true
             SaveResult.Success(out)
         } catch (error: Throwable) {

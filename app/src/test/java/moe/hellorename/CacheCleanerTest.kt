@@ -9,6 +9,8 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 
@@ -176,6 +178,34 @@ class CacheCleanerTest {
         // 20MB 可写：预留 5MB，最多复制 15MB
         assertEquals(15L * 1024 * 1024, CacheCleaner.maxBytesForUnknownStream(20L * 1024 * 1024))
         assertEquals(1L, CacheCleaner.maxBytesForUnknownStream(1L))
+    }
+
+    @Test
+    fun `copyLimit caps known streams by the declared size`() {
+        // SIZE 是发送方 Provider 报的：谎报成 1 字节时只能写 1 字节，不能退化成不限
+        assertEquals(1L, CacheCleaner.copyLimit(1L, 100L * 1024 * 1024 * 1024))
+        assertEquals(5L * 1024, CacheCleaner.copyLimit(5L * 1024, 1L))
+        // 声明大于 2GB 的真实文件仍允许复制：已知大小没有 2GB 硬上限，只有空间预检
+        assertEquals(
+            5L * 1024 * 1024 * 1024,
+            CacheCleaner.copyLimit(5L * 1024 * 1024 * 1024, 100L * 1024 * 1024 * 1024),
+        )
+
+        // 谎报 SIZE=1 的流：整块数据超过上限，直接 TOO_LARGE，一个字节都不写
+        val output = ByteArrayOutputStream()
+        val copy = StreamCopier.copy(
+            ByteArrayInputStream(ByteArray(64 * 1024)),
+            output,
+            maxBytes = CacheCleaner.copyLimit(1L, 0L),
+        )
+        assertEquals(StreamCopier.Outcome.TOO_LARGE, copy.outcome)
+        assertEquals(0, output.size())
+    }
+
+    @Test
+    fun `copyLimit falls back to unknown stream rules`() {
+        assertEquals(CacheCleaner.MAX_UNKNOWN_STREAM_BYTES, CacheCleaner.copyLimit(0L, 0L))
+        assertEquals(15L * 1024 * 1024, CacheCleaner.copyLimit(-1L, 20L * 1024 * 1024))
     }
 
     @Test
