@@ -1,6 +1,9 @@
 package moe.hellorename
 
 import android.app.Activity
+import android.text.Spanned
+import android.text.method.LinkMovementMethod
+import android.text.style.ClickableSpan
 import android.view.View
 import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
@@ -25,7 +28,8 @@ import org.junit.runner.RunWith
  *  - 顶栏问号按钮在清空缓存左侧，点击后进入 AboutActivity，返回回到主界面；
  *  - 构建期生成的 assets/readme.html 真的带了 README、MIT、第三方许可和隐私声明，
  *    且没有远程图片 / 脚本（应用零网络）；
- *  - 关于页顶栏仍是 56dp，版本行显示当前 versionName。
+ *  - 关于页顶栏仍是 56dp，版本行显示当前 versionName；
+ *  - 来源行的仓库地址是可点链接（LinkMovementMethod + 一个 ClickableSpan），点击不崩。
  *
  * README 的内容由 Gradle 的 generateReadmeHtml 任务在构建时生成，所以这里不联网、
  * 也不需要 mock：断言的就是最终打进包里的那份快照。
@@ -86,6 +90,37 @@ class AboutPageTest {
                 )
                 val shown = activity.findViewById<TextView>(R.id.aboutVersion).text.toString()
                 assertTrue("版本行应显示当前 versionName", shown.contains(versionName))
+            }
+        }
+    }
+
+    @Test
+    fun aboutPage_sourceLine_repoAddressIsClickableLink() {
+        ActivityScenario.launch(AboutActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val source = activity.findViewById<TextView>(R.id.aboutSource)
+                assertEquals(
+                    "链接化不该改掉来源行文案",
+                    activity.getString(R.string.about_source),
+                    source.text.toString(),
+                )
+                assertTrue(
+                    "来源行装 LinkMovementMethod 才能把点击落到链接上",
+                    source.movementMethod is LinkMovementMethod,
+                )
+
+                val text = source.text as Spanned
+                val links = text.getSpans(0, text.length, ClickableSpan::class.java)
+                assertTrue("来源行应恰好有一个可点链接", links.size == 1)
+                val link = links.first()
+                assertEquals(
+                    "链接文字应正好是仓库地址",
+                    "github.com/llllllllqq/hellorename",
+                    text.subSequence(text.getSpanStart(link), text.getSpanEnd(link)).toString(),
+                )
+
+                // 点击不应崩溃：模拟器没有浏览器时走 openExternally 的 Toast 兜底
+                link.onClick(source)
             }
         }
     }

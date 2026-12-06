@@ -8,6 +8,14 @@ import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.TextPaint
+import android.text.method.LinkMovementMethod
+import android.text.style.ClickableSpan
+import android.text.style.URLSpan
+import android.text.util.Linkify
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -51,7 +59,7 @@ class AboutActivity : AppCompatActivity() {
         supportActionBar?.title = getString(R.string.about_title)
 
         binding.aboutVersion.text = getString(R.string.about_version, versionName())
-        binding.aboutSource.text = getString(R.string.about_source)
+        showSourceLine()
 
         showReadme()
     }
@@ -60,6 +68,50 @@ class AboutActivity : AppCompatActivity() {
     override fun onSupportNavigateUp(): Boolean {
         finish()
         return true
+    }
+
+    // ---------------------------------------------------------------- 来源行
+
+    /**
+     * 来源行：把其中的仓库地址做成可点链接，点击交给系统浏览器打开仓库首页
+     * （和 README 里的外链同一条路径：联网只发生在浏览器，本应用零网络）。
+     *
+     * 地址只在 strings 里出现一次：用 Linkify 从展示文案里识别出地址，再把框架的
+     * URLSpan 换成自己的 span。链接目标就用可见的地址本身并补 `https://`，
+     * 不依赖框架 URLSpan 内部的 scheme（Linkify 会给无 scheme 的地址补 `http://`）。
+     */
+    private fun showSourceLine() {
+        val text = SpannableString(getString(R.string.about_source))
+        Linkify.addLinks(text, Linkify.WEB_URLS)
+        text.getSpans(0, text.length, URLSpan::class.java).forEach { span ->
+            val start = text.getSpanStart(span)
+            val end = text.getSpanEnd(span)
+            val address = text.subSequence(start, end).toString()
+            text.removeSpan(span)
+            val uri = if (address.startsWith("http://") || address.startsWith("https://")) {
+                Uri.parse(address)
+            } else {
+                Uri.parse("https://$address")
+            }
+            text.setSpan(RepoLink(uri), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        // SPANNABLE 才能让 TextView 保留 ClickableSpan，LinkMovementMethod 才会把点击落到链接上
+        binding.aboutSource.setText(text, TextView.BufferType.SPANNABLE)
+        // 代价：这一段不再是可选中文本（选择与链接点击会抢触摸），复制链接的需求由浏览器承担
+        binding.aboutSource.movementMethod = LinkMovementMethod.getInstance()
+    }
+
+    /** 来源行的仓库地址：复用 openExternally，打不开时和 README 外链一样有 Toast 兜底 */
+    private inner class RepoLink(private val uri: Uri) : ClickableSpan() {
+        override fun onClick(widget: View) {
+            openExternally(uri)
+        }
+
+        override fun updateDrawState(ds: TextPaint) {
+            super.updateDrawState(ds)
+            // 不依赖框架默认 linkColor：深浅色都取主题 primary，保证对比度
+            ds.color = color(androidx.appcompat.R.attr.colorPrimary)
+        }
     }
 
     // ---------------------------------------------------------------- README

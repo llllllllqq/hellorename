@@ -27,6 +27,10 @@
         android:textSize="16sp"
         android:textStyle="bold" />
 
+    <!--
+        来源行：文案在 strings 里，运行期由 AboutActivity.showSourceLine() 把其中的
+        仓库地址加成可点链接，所以这里不要设 textIsSelectable（会抢走链接点击）。
+    -->
     <TextView
         android:id="@+id/aboutSource"
         android:layout_width="match_parent"
@@ -36,7 +40,6 @@
         android:paddingEnd="16dp"
         android:paddingBottom="8dp"
         android:textColor="?attr/colorOnSurfaceVariant"
-        android:textIsSelectable="true"
         android:textSize="12sp" />
 
     <FrameLayout
