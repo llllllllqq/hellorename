@@ -2,6 +2,25 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)；每个 `v*` tag 会由 GitHub Actions 自动构建并发布 APK。
 
+## [2.4.2] - 2026-12-06
+
+按外部评审报告的 P0 清单修的一版：保存成功不再被误删、发布链路补测试门禁、零权限与证书门禁补漏、多文件不再申请永久目录授权。
+
+### Fixed
+- **保存成功后 Activity 被销毁会删掉已保存的文件**：保存到 Downloads 时，条目一旦 `IS_PENDING=0` 转正就立刻从「待清理」标记里摘掉，并记下 `published`；之后界面被销毁 / 取消（切深浅色、改字体、返回）都只回滚未完成的半成品，不再删已保存的成品。交付标记写失败也只记日志，不把一次成功的保存报成失败。
+- **谎报 `OpenableColumns.SIZE` 可绕过复制上限**：已知大小也按声明值封顶（`CacheCleaner.copyLimit`），实际流更长时按 `TOO_LARGE` 失败；未知大小仍按「2GB 与剩余空间 - 预留取小」。
+- **多文件保存不再申请永久目录授权**：Android 7–9 的目录选择器不再带 `FLAG_GRANT_PERSISTABLE_URI_PERMISSION`，也不再 `takePersistableUriPermission`，本次保存只用临时授权。
+
+### Changed
+- **发布链路补门禁**：`build.yml` 的 `release` job 在构建前跑 `gradle test` + `lintRelease` + `lint_summary.py`（tag push 不触发 QA 的缝隙已补）；tag 必须指向 `main` 上的提交；keystore 解析不出证书指纹直接失败（此前会静默跳过证书一致性检查）。
+- **APK 体检**：`qa_check.py` 同时检查 `uses-permission` 与 `uses-permission-sdk-23`；显式传入空证书指纹时判失败而不是跳过。
+- **仓库卫生**：`.gitignore` 忽略 `.verify/`；`docs/release.md` 的发版提交改成显式路径，不再 `git add -A`。
+- **版本号**：`versionName` 2.4.2，`versionCode` 最低 29（覆盖 v2.4.1 的 28）。
+
+### Testing
+- JVM 88 → **90** 条：新增「已知大小按声明值封顶、谎报 SIZE 的流一个字节都不写」与「未知大小回退」两条。
+- API 36 instrumentation 仍 **24** 条；发布 workflow 现在自己跑单测 + Lint，不再依赖人工先看 QA。
+
 ## [2.4.1] - 2026-12-06
 
 关于页顶部的仓库地址变成可点链接：点一下用系统浏览器打开仓库首页。除这一处外行为不变。
