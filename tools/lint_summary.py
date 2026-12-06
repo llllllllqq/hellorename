@@ -17,7 +17,17 @@ import sys
 import xml.etree.ElementTree as ET
 
 BLOCKING = {"Fatal", "Error"}
+# 已知 severity 集合。报告 schema 漂移时（属性缺失/改名）默认值如果是 Warning，
+# 门禁会静默放行，所以未知值一律按 Error 处理（fail-closed，外部评审 L-9）。
+KNOWN_SEVERITIES = {"Fatal", "Error", "Warning", "Information", "Ignore"}
 ICON = {"Fatal": "❌", "Error": "❌", "Warning": "⚠️", "Information": "ℹ️", "Ignore": "·"}
+
+
+def normalize_severity(raw: str | None) -> str:
+    """未知/缺失 severity → Error：宁可误拦，也不能让报告格式漂移悄悄放行。"""
+    if raw in KNOWN_SEVERITIES:
+        return raw
+    return "Error"
 
 
 def main() -> int:
@@ -43,7 +53,7 @@ def main() -> int:
         issues.append(
             {
                 "id": issue.get("id", "?"),
-                "severity": issue.get("severity", "Warning"),
+                "severity": normalize_severity(issue.get("severity")),
                 "message": (issue.get("message") or "").strip().replace("\n", " "),
                 "where": where,
             }

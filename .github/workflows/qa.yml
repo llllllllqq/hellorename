@@ -6,6 +6,12 @@ on:
   pull_request:
   workflow_dispatch:
 
+# 同一 ref 的 QA 只保留最新一次：旧提交的排队结果没有意义，取消能省 runner。
+# 发布走 build.yml（单独的 concurrency group），这里取消不会影响已签名产物。
+concurrency:
+  group: qa-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -13,24 +19,39 @@ jobs:
   qa:
     name: Test + Lint + APK check
     runs-on: ubuntu-latest
+    # 卡住不让它跑满 6 小时默认上限（M-10）。
+    timeout-minutes: 40
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        # SHA 钉死（原 tag v7）：浮动 major tag 可被上游重写，发布链路持有签名 Secrets，
+        # 不能把「用哪版 Action」交给上游分支（L-7）。升级交给 Dependabot。
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # 知识层自检会用 git 校验决策文件的 `Last distilled` sha 真实存在且是 HEAD 祖先，
+          # 浅克隆会缺历史 → 必须要完整历史（M-1）。release 的 checkout 也已是 0。
+          fetch-depth: 0
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
         with:
           gradle-version: '9.6.0'
 
       - name: Unit tests
         run: gradle --no-daemon --stacktrace test
+
+      # 只跑测试不核对条数 = 删测试/测试被跳过也全绿（M-12）；期望值来自 docs/milestones.md。
+      - name: JVM test count gate
+        run: |
+          python3 tools/count_check.py \
+            --junit app/build/test-results/testDebugUnitTest \
+            --summary-file "$GITHUB_STEP_SUMMARY"
 
       - name: Android Lint
         run: gradle --no-daemon --stacktrace lintRelease
@@ -45,21 +66,39 @@ jobs:
         run: |
           python3 tools/agents_check.py --summary-file "$GITHUB_STEP_SUMMARY"
 
+      # 关键常量/版本号只维护在 docs/milestones.md 的一张表里，这里对照代码常量与
+      # README/地图/PRIVACY 的复述做机械校验（M-4/M-5）。
+      - name: Facts consistency check
+        run: python3 tools/facts_check.py
+
+      # PR 上不注入生产签名 Secrets：同仓分支 PR 的代码可读到 runner 上的 keystore，
+      # 等于把发布密钥的读取权交给任意 PR（L-6）。PR 一律用 debug 证书 + --allow-debug-cert；
+      # 生产签名只在 push main / tag 的发布路径使用。
       - name: Decode signing keystore (optional)
+        if: github.event_name != 'pull_request'
         id: keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
           # pipefail：keytool / grep 任一环失败都要让整条管道失败，不能只看最后的 tr
           set -euo pipefail
           if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::warning::没有签名 Secrets（fork PR 正常现象），本次签名检查放宽"
+            echo "::warning::没有签名 Secrets（PR 已在步骤级跳过；非 PR 属配置缺失），本次签名检查放宽"
             echo "cert=" >> "$GITHUB_OUTPUT"
             echo "file=" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          # 只查 base64 会让另外三项为空时 keytool 失败 → 静默退化成 debug 证书（L-10）；
+          # 有 base64 就必须四项齐全。
+          for name in STORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::有 SIGNING_KEYSTORE_BASE64 但 $name 为空：四项签名 Secrets 必须齐全"
+              exit 1
+            fi
+          done
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
           DIGEST="$(keytool -list -v -keystore "$RUNNER_TEMP/release.jks" \
             -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" \
@@ -75,10 +114,12 @@ jobs:
 
       - name: Build release APK
         env:
-          SIGNING_STORE_FILE: ${{ steps.keystore.outputs.file }}
-          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
-          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
-          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+          # PR 上连签名口令/alias 也不注入：keystore 不再解码后，剩下的 Secrets 仍可能被
+          # PR 里的构建脚本读走（同仓分支 PR 能拿到 Secrets），一并置空才真正隔离（L-6）。
+          SIGNING_STORE_FILE: ${{ github.event_name != 'pull_request' && steps.keystore.outputs.file || '' }}
+          SIGNING_STORE_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.SIGNING_STORE_PASSWORD || '' }}
+          SIGNING_KEY_ALIAS: ${{ github.event_name != 'pull_request' && secrets.SIGNING_KEY_ALIAS || '' }}
+          SIGNING_KEY_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.SIGNING_KEY_PASSWORD || '' }}
         run: |
           # QA 构建用 .debug 后缀的 applicationId，避免和正式包抢同一个包名
           gradle --no-daemon --stacktrace assembleRelease \
@@ -103,7 +144,7 @@ jobs:
 
       - name: Upload QA artifacts
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: qa-report
           path: |
@@ -111,6 +152,8 @@ jobs:
             app/build/reports/lint-results-release.xml
             app/build/reports/tests/
             app/build/outputs/apk/release/*.apk
+          # QA 报告只是排查用证据，14 天足够；默认 90 天会占满 artifact 配额（L-8）。
+          retention-days: 14
           if-no-files-found: warn
 
   emulator-verify:

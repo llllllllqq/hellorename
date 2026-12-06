@@ -5,10 +5,12 @@ hellorename 出厂前 APK 体检。
 用法:
     python3 tools/qa_check.py app/build/outputs/apk/release/app-release.apk \
         [--expect-cert-sha256 <hex>] [--expect-version-name 1.0.1] \
-        [--allow-debug-cert] [--summary-file "$GITHUB_STEP_SUMMARY"]
+        [--allow-debug-cert] [--require-tools] [--summary-file "$GITHUB_STEP_SUMMARY"]
 
 需要 Android build-tools 里的 aapt2 / apksigner（自动从 $ANDROID_HOME 找）。
-找不到工具时会跳过依赖工具的项目并给出 WARN，仍会做纯 zip 层面的检查。
+找不到工具时会跳过依赖工具的项目并给出 WARN，仍会做纯 zip 层面的检查；
+发布路径传 --require-tools 时，缺 build-tools / aapt2 / apksigner 直接 FAIL，
+不允许「工具缺失 → 门禁降级 → Release 照发」（外部评审 M-8）。
 
 退出码: 0 = 全部通过（允许 WARN）；1 = 有 FAIL。
 """
@@ -60,6 +62,11 @@ def check(condition: bool, title: str, detail: str = "", warn_only: bool = False
 # --------------------------------------------------------------------------- tools
 
 
+def build_tools_version_key(version: str) -> tuple[int, ...]:
+    """按数字段比较版本目录，避免字符串排序把 9.0.0 排在 36.0.0 前面（M-8）。"""
+    return tuple(int(part) for part in re.findall(r"\d+", version))
+
+
 def find_build_tools() -> str | None:
     candidates = []
     for env in ("ANDROID_HOME", "ANDROID_SDK_ROOT"):
@@ -67,7 +74,7 @@ def find_build_tools() -> str | None:
         if sdk and os.path.isdir(os.path.join(sdk, "build-tools")):
             candidates.append(os.path.join(sdk, "build-tools"))
     for root in candidates:
-        for version in sorted(os.listdir(root), reverse=True):
+        for version in sorted(os.listdir(root), key=build_tools_version_key, reverse=True):
             path = os.path.join(root, version)
             if os.path.isfile(os.path.join(path, "aapt2")):
                 return path
@@ -512,6 +519,7 @@ def main() -> int:
     parser.add_argument("--expect-cert-sha256", default=None)
     parser.add_argument("--expect-version-name", default=None)
     parser.add_argument("--allow-debug-cert", action="store_true")
+    parser.add_argument("--require-tools", action="store_true")
     parser.add_argument("--summary-file", default=None)
     args = parser.parse_args()
 
@@ -527,7 +535,15 @@ def main() -> int:
 
     build_tools = find_build_tools()
     if build_tools is None:
-        add(WARN, "未找到 Android build-tools", "跳过 aapt2 / apksigner 相关检查")
+        if args.require_tools:
+            # 发布路径不允许降级：缺 SDK 工具时「零权限 / 包名 / 签名」三类门禁会整体消失。
+            add(
+                FAIL,
+                "缺少 Android build-tools（--require-tools：发布路径禁止降级）",
+                "请确认 runner 已安装 Android SDK build-tools，并设置 ANDROID_HOME / ANDROID_SDK_ROOT",
+            )
+        else:
+            add(WARN, "未找到 Android build-tools", "跳过 aapt2 / apksigner 相关检查")
     else:
         add(INFO, "build-tools", build_tools or "(PATH)")
 
@@ -538,14 +554,22 @@ def main() -> int:
     if aapt2:
         badging_checks(aapt2, args.apk, args.expect_version_name, args.expect_package)
         manifest_checks(aapt2, args.apk, expected_authority)
-    else:
-        add(WARN, "未找到 aapt2", "跳过 manifest / badging 检查")
+    elif build_tools is not None:
+        add(
+            FAIL if args.require_tools else WARN,
+            "未找到 aapt2",
+            "缺少它 manifest / badging 检查会整体跳过",
+        )
 
     apksigner = tool(build_tools, "apksigner")
     if apksigner:
         signature_checks(apksigner, args.apk, args.expect_cert_sha256, args.allow_debug_cert)
-    else:
-        add(WARN, "未找到 apksigner", "跳过签名检查")
+    elif build_tools is not None:
+        add(
+            FAIL if args.require_tools else WARN,
+            "未找到 apksigner",
+            "缺少它签名检查会整体跳过",
+        )
 
     return report(args.apk, args.summary_file)
 

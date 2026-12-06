@@ -5,6 +5,13 @@ on:
     tags: [ 'v*' ]
   workflow_dispatch:
 
+# 同一 ref（同一个 tag 重跑 / 同一分支手动触发）串行执行，避免两个发布任务并发
+# `gh release create` / `upload --clobber` 互相覆盖（M-10）。
+# 绝不 cancel-in-progress：取消进行中的发布会留下半发布的 Release。
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
@@ -17,12 +24,17 @@ jobs:
     name: Build & publish release APK
     needs: emulator-verify
     runs-on: ubuntu-latest
+    # 卡住不让它跑满 6 小时默认上限（M-10）；模拟器 job 另有自己的 30 分钟。
+    timeout-minutes: 45
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        # SHA 钉死（原 tag v7）：浮动 major tag 可被上游重写，发布 job 持有 write 权限
+        # 与四项签名 Secrets，不能把「用哪版 Action」交给上游分支（L-7）。
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # 完整历史：tag 必须能证明指向 main 上的提交（见下一步）
+          # 完整历史：tag 必须能证明指向 main 上的提交（见下一步），
+          # 且 agents_check 要校验决策文件蒸馏基线是 HEAD 祖先（M-1）。
           fetch-depth: 0
 
       # tag 可以打在任意提交上；这里把「只从已验证的 main 打 tag」变成硬门禁，
@@ -40,14 +52,18 @@ jobs:
       - name: Knowledge-layer structure check
         run: python3 tools/agents_check.py --summary-file "$GITHUB_STEP_SUMMARY"
 
+      # 关键常量/版本号与文档复述的一致性（M-4/M-5）；发布前必须过，避免把漂移的说明带进 Release。
+      - name: Facts consistency check
+        run: python3 tools/facts_check.py
+
       - name: Set up JDK 17
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
         with:
           gradle-version: '9.6.0'
 
@@ -63,6 +79,26 @@ jobs:
         run: |
           python3 tools/lint_summary.py app/build/reports/lint-results-release.xml \
             --summary-file "$GITHUB_STEP_SUMMARY"
+
+      # qa_check.py 的零权限 / 包名 / 签名硬门禁依赖 build-tools 里的 aapt2 / apksigner。
+      # 发布路径不允许「找不到工具 → 降级 WARN → Release 照发」（M-8），所以构建前先硬断言。
+      - name: Require Android build-tools
+        run: |
+          set -e
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [ -z "$SDK_ROOT" ] || [ ! -d "$SDK_ROOT/build-tools" ]; then
+            echo "::error::找不到 Android SDK build-tools（ANDROID_HOME=${SDK_ROOT:-空}）"
+            exit 1
+          fi
+          # 按版本排序取最新（避免字符串排序把 9.0.0 当成最新）
+          BT="$(find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          for tool in aapt2 apksigner; do
+            if [ ! -x "$BT/$tool" ]; then
+              echo "::error::$BT 缺少可执行文件 $tool，APK 体检无法执行"
+              exit 1
+            fi
+          done
+          echo "build-tools: $BT"
 
       - name: Require signing secrets
         env:
@@ -100,19 +136,33 @@ jobs:
 
       - name: Resolve version
         id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          set -e
+          set -euo pipefail
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
             NAME="${GITHUB_REF_NAME#v}"
           else
             NAME="0.0.1-dev.${GITHUB_RUN_NUMBER}"
           fi
-          # v1.4.0/12、v1.5.0/13、v1.6.0/14、v2.0.0/15、v2.1.0/16、v2.2.0/17、v2.3.0/18、v2.3.1/19、v2.4.0/26、v2.4.1/28；v2.4.2 必须能覆盖安装 v2.4.1。
+          # versionCode 不能回退（M-9）：从「最新 Release 正文里的 versionCode: N」取上一次值，
+          # workflow_dispatch（无 tag）也走同一路径，避免 run number 重置后发不出可覆盖安装的包。
+          PREVIOUS=0
+          BODY="$(gh release view --json body --jq .body 2>/dev/null || true)"
+          if [ -n "$BODY" ]; then
+            FOUND="$(printf '%s\n' "$BODY" | grep -oE 'versionCode:[[:space:]]*[0-9]+' | tail -n 1 | grep -oE '[0-9]+' || true)"
+            if [ -n "${FOUND:-}" ]; then
+              PREVIOUS="$FOUND"
+            fi
+          fi
+          # 历史发布下限（v2.4.2 = 29，v2.4.3 = 30）。这一行的格式被 tools/facts_check.py
+          # 解析，改数字时要同步 app/build.gradle.kts 默认值与 docs/milestones.md 的「关键常量」表。
           CODE="${GITHUB_RUN_NUMBER}"
-          if [ "$CODE" -lt 29 ]; then CODE=29; fi
+          if [ "$CODE" -lt 30 ]; then CODE=30; fi
+          CODE="$(python3 tools/version_code.py --run "$GITHUB_RUN_NUMBER" --floor 30 --previous "$PREVIOUS")"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
-          echo "构建版本: $NAME (versionCode=$CODE)"
+          echo "构建版本: $NAME (versionCode=$CODE, run=$GITHUB_RUN_NUMBER, previous=$PREVIOUS)"
 
       - name: Build release APK
         env:
@@ -139,18 +189,22 @@ jobs:
 
       - name: QA check APK
         run: |
+          # --require-tools：发布路径缺 aapt2 / apksigner 直接 FAIL，不再降级 WARN（M-8）。
           python3 tools/qa_check.py "${{ steps.collect.outputs.apk }}" \
             --expect-version-name "${{ steps.version.outputs.name }}" \
             --expect-cert-sha256 "${{ steps.keystore.outputs.cert }}" \
+            --require-tools \
             --summary-file "$GITHUB_STEP_SUMMARY"
 
       - name: Upload APK artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: hellorename-${{ steps.version.outputs.name }}
           path: |
             dist/*.apk
             dist/SHA256SUMS.txt
+          # 发布 APK 已进 Release 产物，artifact 只做短期兜底；7 天足够（L-8）。
+          retention-days: 7
           if-no-files-found: error
 
       - name: Publish GitHub Release
@@ -159,6 +213,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
           CERT: ${{ steps.keystore.outputs.cert }}
+          CODE: ${{ steps.version.outputs.code }}
         run: |
           set -e
           python3 tools/changelog_notes.py "$TAG" CHANGELOG.md > "$RUNNER_TEMP/notes.md" || true
@@ -170,9 +225,19 @@ jobs:
             echo '本包已签名，证书 SHA-256: `'"$CERT"'`'
             echo
             echo '校验安装包完整性: `sha256sum -c SHA256SUMS.txt`'
+            echo
+            # 下一次发布的单调性门禁靠这一行解析上一次 versionCode（M-9）。
+            echo "versionCode: $CODE"
           } > "$RUNNER_TEMP/release-notes.md"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/*.apk dist/SHA256SUMS.txt --clobber
+            # 重跑同一 tag 时 Release 正文还是旧的（没有 versionCode 行），会把下一次
+            # 解析到的 previous 丢成 0；只在缺这一行时补上，不覆盖人工维护的说明。
+            EXISTING="$(gh release view "$TAG" --json body --jq .body)"
+            if ! printf '%s' "$EXISTING" | grep -q '^versionCode: '; then
+              printf '%s\n\nversionCode: %s\n' "$EXISTING" "$CODE" > "$RUNNER_TEMP/existing-notes.md"
+              gh release edit "$TAG" --notes-file "$RUNNER_TEMP/existing-notes.md"
+            fi
           else
             gh release create "$TAG" dist/*.apk dist/SHA256SUMS.txt \
               --title "$TAG" \

@@ -1,0 +1,12 @@
+# 依赖机器人（外部评审 L-7）：workflow 里的 Action 已钉 commit SHA，SHA 不会自己漂移，
+# 但也意味着不会自动获得安全修复/新版本；由 Dependabot 每周提 PR 把 SHA 升级到新版本，
+# 人工 review 后再合并（发布 job 持有 write 权限与签名 Secrets，不能全自动跟新）。
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore"

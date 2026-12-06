@@ -1,0 +1,20 @@
+# 期望的模块 ID 清单：`tools/agents_check.py` 会把它与 MODULES.md 解析结果做集合比对。
+# 整模块（连同 maps/ + decisions/）被删除、或新增模块没登记，都会直接 FAIL（外部评审 M-2）。
+# 新增/删除模块时同步这里与 MODULES.md；一行一个 ID。
+app/entry
+app/share-io
+app/save
+app/cache
+app/naming
+app/digest
+app/ui
+app/about
+build/docgen
+build/apk
+ci/qa
+ci/emulator
+ci/release
+test/jvm
+test/instrumentation
+docs
+knowledge-loop
