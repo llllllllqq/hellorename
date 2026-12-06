@@ -3,6 +3,8 @@
 > 静态现状快照，不是决策历史。设计理由见 `.agents/decisions/app/save.md`。
 >
 > Verified: 2026-12-05（全量映射：通读 `MainActivity` 的发送/改名/保存段与 `handedOutPaths` 全部读写点、`FileNameUtils.chooseSaveMime`；独立核验 12 条断言，全部 confirmed）
+>
+> Maintained: 2026-12-06（定点刷新：保存成品转正后不可回滚（published 守卫）、多文件目录只用临时授权）
 
 ## 职责
 
@@ -19,10 +21,10 @@
 ## 数据流 / 生命周期
 
 1. 发送单文件：`prepareThenAct` → `startShare`：先 `CacheStore.markDelivered`（写不进去直接不发），再建 chooser（`EXTRA_STREAM`+clipData、排除自己），`startActivity` 成功才 `handedOutPaths.add` 并 finish；失败/换代回滚标记。
-2. 保存单文件（29+）：由缓存文件写进 MediaStore Downloads（IS_PENDING 转正）；成功 `markDelivered`+`handedOutPaths.add`+finish，失败删 pending 条目。
+2. 保存单文件（29+）：由缓存文件写进 MediaStore Downloads（IS_PENDING 转正）；转正后立刻清 `pendingMediaUri` 并置 `published`，成功 `markDelivered`+`handedOutPaths.add`+finish，失败只回滚未转正的 pending 条目。
 3. 保存单文件（24–28）：`saveViaSaf` 暂存 `savePendingFile`+`saveGeneration` 后弹 `ACTION_CREATE_DOCUMENT`，回调写目标；重建后 `savePendingFile` 从 Bundle 恢复、回调仍完成；结果失效时 `cleanupDocument` 删目标。
 4. 多文件（29+）：`runMultiSave` 逐下标把源 URI 流式写进 Downloads（不过缓存、不写标记），`multiSaved` 记成功下标；全成功 Toast+finish，部分失败可补。
-5. 多文件（24–28）：`ACTION_OPEN_DOCUMENT_TREE` 选目录后 `createDocument` 逐个写，重名先编号。
+5. 多文件（24–28）：`ACTION_OPEN_DOCUMENT_TREE` 选目录后 `createDocument` 逐个写，重名先编号；目录只用本次临时授权，不申请/不持久化 URI 授权。
 6. 文本/未知发送：不写文件，转发 `originalShareIntent`；缺失时用正文重建 `ACTION_SEND`。
 
 ## 依赖（入向 / 出向）
@@ -46,7 +48,7 @@
 - `handedOutPaths.add` 只在交付真正成功后：分享看 `startActivity` 是否启动、保存看写入结果；进程内集合+磁盘标记缺一不可（重启靠标记）。
 - `prepareThenAct` 必须主线程读输入并快照，IO 只读快照；期间来新分享（代际变化）时结果作废。
 - 弹 SAF/分享面板前必须 `currentState >= STARTED`，否则报「请回到应用继续」（后台不能弹）。
-- MediaStore 路径 `update(IS_PENDING=0)` 返回 ≤0 也算失败并删条目；`pendingMediaUri` 供 `onDestroy` 兜底清理。
+- MediaStore 路径 `update(IS_PENDING=0)` 返回 ≤0 也算失败并删条目；转正后立刻清 `pendingMediaUri` 并置 `published`，之后的取消/销毁只回滚未完成的 pending 条目（`deleteMedia` 前必须判 `published`），否则会把刚保存好的 Downloads 文件删掉。
 - 多文件保存直接读源 URI：不写标记、不过缓存，`multiSaved` 只在内存/Bundle；进程被杀后重试会重写已成功项。
 - 改名后扩展名变了按扩展名给 MIME；保留原扩展名时用 `chooseSaveMime` 防 MediaStore 追加 `.txt`。
 

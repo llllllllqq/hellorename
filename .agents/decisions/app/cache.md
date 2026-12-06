@@ -2,7 +2,7 @@
 
 > 当前共识快照，不是原始记录。演进用 `git log --grep="MODULE: app/cache"` 查。
 >
-> Last distilled: 2026-12-05（HEAD = 9f70044）
+> Last distilled: 2026-12-06（HEAD = 279d525）
 
 ## Active
 
@@ -45,3 +45,11 @@
 - **Tradeoffs**: 可能让别的应用正在读取的旧分享变死链（确认框已提示），这是用户要的效果。
 - **Watch out**: 保护集必须包含 `sessionDir`、`currentFile`、`savePendingFile` 的父目录，不能只信 `livePaths`。
 - **Source**: 1d28ff9（按钮）、bcbe611（排除集）
+
+### D6: 已知大小也按声明值封顶，不再退化成「不限」
+
+- **What**: `CacheCleaner.copyLimit(declaredBytes, freeBytes)`：`declaredBytes > 0` 时直接返回声明值，否则走 `maxBytesForUnknownStream`；复制路径统一用它，`StreamCopier` 超限返回 `TOO_LARGE`，该文件按复制失败处理。
+- **Why**: `OpenableColumns.SIZE` 完全由发送方 Provider 提供，谎报成 1 字节再狂发数据时，旧实现给 `-1`（`Long.MAX_VALUE`），一次分享就能写满内部存储；真实文件大小与声明值一致，正常保存不受影响。
+- **Tradeoffs**: 大小声明不准的 Provider（例如枚举时与实际读取时不一致）会从「能保存」变成「复制失败」，属于有意的安全取舍。
+- **Watch out**: 不要为了兼容个别 Provider 把上限放大回无界；需要兼容时用固定小余量，并补单测。
+- **Source**: 279d525

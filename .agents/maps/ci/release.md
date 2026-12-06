@@ -4,7 +4,7 @@
 >
 > Verified: 2026-12-05（全量映射：通读 `build.yml`、`changelog_notes.py`、`qa.yml` 的签名/版本处理、`app/build.gradle.kts` 的版本默认值与签名接线、CHANGELOG 顶部结构；独立核验 12 条断言，全部 confirmed）
 >
-> Maintained: 2026-12-06（定点刷新：versionCode floor 20 → 27，历史映射补 v2.4.0/26）
+> Maintained: 2026-12-06（定点刷新：发布前单测/Lint 门禁、tag→main 校验、空指纹失败；versionCode floor 更新）
 
 ## 职责
 
@@ -12,9 +12,9 @@
 
 ## 入口与关键类型
 
-- `build.yml`：`push tags ['v*']` + `workflow_dispatch`，`contents: write`。job `emulator-verify`（复用 `emulator-ui.yml`）与 `release`（`needs`）。`release` 的 checkout 之后先跑 `tools/agents_check.py`（知识层结构自检，归 `knowledge-loop`）。
+- `build.yml`：`push tags ['v*']` + `workflow_dispatch`，`contents: write`。job `emulator-verify`（复用 `emulator-ui.yml`）与 `release`（`needs`）。`release` 的 checkout 用 `fetch-depth: 0`，之后依次跑 `Verify tag is on main`（tag 必须是 `origin/main` 的祖先）、`tools/agents_check.py`（知识层结构自检，归 `knowledge-loop`）、`Unit tests`/`Android Lint`/`Lint gate`（QA 同一套，`ci/qa`），全绿才继续。
 - `Require signing secrets`：四项 Secrets（keystore / store password / key alias / key password）任一为空即失败。
-- `Decode signing keystore`：base64 → `$RUNNER_TEMP/release.jks`，`keytool` 取首个 `SHA256:` 去冒号转小写，输出 `cert`/`file`；还依赖 `SIGNING_STORE_PASSWORD`、`SIGNING_KEY_ALIAS`。
+- `Decode signing keystore`：base64 → `$RUNNER_TEMP/release.jks`，`keytool` 取首个 `SHA256:` 去冒号转小写，输出 `cert`/`file`；还依赖 `SIGNING_STORE_PASSWORD`、`SIGNING_KEY_ALIAS`。管道 `set -euo pipefail`，解析不出指纹直接 `exit 1`（空指纹会让证书一致性检查静默跳过）。
 - `Resolve version`：tag 时 `versionName` = tag 去 `v`，否则 `0.0.1-dev.<run>`；`versionCode` = run number，`< 27` 抬到 27；注释记录历史 tag→run 映射与「v2.4.1 必须能覆盖安装 v2.4.0（26）」。
 - `Build release APK`：`assembleRelease -PversionName -PversionCode`，签名四件套走环境变量。
 - `Collect APK`：`dist/hellorename-<ver>.apk` + `SHA256SUMS.txt`。
@@ -24,7 +24,7 @@
 
 ## 数据流 / 生命周期
 
-tag 推送 → checkout → 知识层结构自检 → JDK/Gradle → 校验 Secrets → 算证书指纹 → 解析 name/code → 构建 → 收集 + 校验和 → `qa_check` → 上传 artifact → 若 tag 是 `refs/tags/v*` 则抽 notes 并创建/覆盖 Release。`release` 在 `emulator-verify` 绿后才开始；dispatch 无 tag，构建 + 体检后停。
+tag 推送 → checkout（完整历史）→ tag→main 校验 → 知识层结构自检 → JDK/Gradle → 单测/Lint 门禁 → 校验 Secrets → 算证书指纹 → 解析 name/code → 构建 → 收集 + 校验和 → `qa_check` → 上传 artifact → 若 tag 是 `refs/tags/v*` 则抽 notes 并创建/覆盖 Release。`release` 在 `emulator-verify` 绿后才开始；dispatch 无 tag，构建 + 体检后停。
 
 ## 依赖（入向 / 出向）
 

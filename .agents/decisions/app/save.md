@@ -2,7 +2,7 @@
 
 > 当前共识快照，不是原始记录。演进用 `git log --grep="MODULE: app/save"` 查。
 >
-> Last distilled: 2026-12-05（HEAD = 9f70044）
+> Last distilled: 2026-12-06（HEAD = 279d525）
 
 ## Active
 
@@ -45,3 +45,19 @@
 - **Tradeoffs**: 用户无法在分享后继续改同一个文件（要重新分享）。
 - **Watch out**: 多文件只允许保存、不允许发送；纯文本/未知模式的「发送」是转发来源 Intent，不经过缓存文件。
 - **Source**: 3905050、3d1d605
+
+### D6: 保存成品一旦转正就不可回滚
+
+- **What**: MediaStore 条目 `IS_PENDING=0` 之后立刻清 `pendingMediaUri` 并置 `published`；`saveViaMediaStore` 的取消/异常分支只在 `!published` 时 `deleteMedia`，`onDestroy` 的 `cancelOperations` 也只会看到还没转正的条目。交付标记写失败只记日志。
+- **Why**: 旧实现在 `markDelivered`（含 `fd.sync`）期间被取消或 Activity 销毁时，会把已经进 Downloads 的成品删掉——用户看到「已保存」却找不到文件。转正后的条目属于用户，不该由清理逻辑回滚。
+- **Tradeoffs**: 转正到置 `published` 之间有一个极窄窗口（几个指令）；这个窗口的竞态留给后续真机取证，正常情况下主线程读取 `pendingMediaUri` 时已经清空。
+- **Watch out**: 任何新的保存/取消路径都应该复用「转正即清 pending + published 守卫」这组约束；`deleteMedia` 的调用点必须先确认条目没转正。
+- **Source**: 279d525
+
+### D7: 多文件目录选择只用临时授权，不申请永久授权
+
+- **What**: Android 7–9 的 `ACTION_OPEN_DOCUMENT_TREE` 不再带 `FLAG_GRANT_PERSISTABLE_URI_PERMISSION`，也不再 `takePersistableUriPermission`；目录授权只在本次保存使用。
+- **Why**: 永久读写授权与应用「零权限」的产品承诺冲突，而且全仓库没有任何后续读取该目录的代码，申请了只会长期持有用户目录权限（接近系统上限后还会抛异常）。
+- **Tradeoffs**: 若未来要做「记住上次保存目录」，需要重新评估授权方式，而不是悄悄恢复 persistable 标志。
+- **Watch out**: 保存循环里 `createDocument`/`openOutputStream` 必须在同一 Activity 结果回调的授权窗口内完成；不要因为「怕失败」加回 persistable 标志。
+- **Source**: 279d525

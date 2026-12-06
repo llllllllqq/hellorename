@@ -41,7 +41,7 @@ app/src/main/              # 产品代码（Kotlin，viewBinding，无 Compose�
   java/moe/hellorename/    # MainActivity + 7 个协作者，见 MODULES.md
   res/                     # 布局/主题/文案（默认英文，中文在 values-zh）
   assets/                  # 不提交；构建时生成 readme.html / readme.md
-app/src/test/              # JVM 单测（88 条）
+app/src/test/              # JVM 单测（90 条）
 app/src/androidTest/       # 仪器测试（24 条，发布前模拟器门禁）
 app/src/debug/             # 仅测试用的 DocumentsProvider + debug manifest
 tools/                     # md2html / qa_check / lint_summary / changelog_notes / agents_check
@@ -81,11 +81,11 @@ tools/                     # md2html / qa_check / lint_summary / changelog_notes
 ```
 push main / PR ──► QA: gradle test → lintRelease（lint_summary 门禁）→ agents_check.py → assembleRelease(.debug) → qa_check.py
                 └─► emulator-ui: API 36 AVD connectedDebugAndroidTest + 截图/UI dump
-push v* tag ─────► emulator-verify（needs）──► agents_check.py → 构建/签名/体检 ──► 创建 Release（版本号来自 tag + run number）
+push v* tag ─────► emulator-verify（needs）──► tag→main 校验 → agents_check.py → 单测/Lint 门禁 → 构建/签名/体检 ──► 创建 Release（版本号来自 tag + run number）
 ```
 
 - 本地不跑 Gradle、不产包；所有验证靠 GitHub Actions（见 `docs/milestones.md`）。
-- 发布是「模拟器门禁 + 结构自检 + APK 体检」三重闸门：任何一项不过都不会产出 Release。
+- 发布是「模拟器门禁 + tag→main 校验 + 单测/Lint 门禁 + 结构自检 + APK 体检」五道闸门：任何一项不过都不会产出 Release。
 - `versionName` 来自 tag（去 `v`），`versionCode` 用 CI run number（有 floor），详见 `docs/release.md`。
 
 ## 下一步读什么

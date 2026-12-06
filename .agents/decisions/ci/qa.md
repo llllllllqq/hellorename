@@ -2,7 +2,7 @@
 
 > 当前共识快照，不是原始记录。演进用 `git log --grep="MODULE: ci/qa"` 查。
 >
-> Last distilled: 2026-12-05（HEAD = 9f70044）
+> Last distilled: 2026-12-06（HEAD = a061049）
 
 ## Active
 
@@ -24,7 +24,7 @@
 
 ### D3: APK 出厂体检（qa_check.py）是硬门禁，覆盖零权限/身份/资产/签名
 
-- **What**: 校验包名、版本、minSdk/targetSdk、唯一权限（`DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`）、`MainActivity` 四条 action + `AboutActivity` 不导出、FileProvider、`assets/readme.*` 内容、v2/v3 签名、证书 SHA-256、无密钥残留；缺 aapt2/apksigner 时相关检查降级 WARN。
+- **What**: 校验包名、版本、minSdk/targetSdk、唯一权限（`DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`；`uses-permission` 与 `uses-permission-sdk-23` 两侧都查）、`MainActivity` 四条 action + `AboutActivity` 不导出、FileProvider、`assets/readme.*` 内容、v2/v3 签名、证书 SHA-256、无密钥残留；缺 aapt2/apksigner 时相关检查降级 WARN。
 - **Why**: 这些正是「零权限 / 不联网 / 可覆盖安装」卖点的可验证边界；任何一项被破坏都不该发版。
 - **Tradeoffs**: 期望值与 manifest/代码/docgen 强耦合，改任何一边都要同步体检脚本。
 - **Watch out**: 体检脚本失败会阻止发布；不要为了让 CI 绿去放宽期望，先判断是不是功能真的变了。
@@ -37,3 +37,11 @@
 - **Tradeoffs**: 该路径不校验证书与发布密钥一致，不能当发布校验。
 - **Watch out**: 发布 workflow 走另一条路（缺 Secrets 直接失败）；不要把 QA 的放宽逻辑带到发布。
 - **Source**: da16d2e
+
+### D5: 证书指纹解析失败必须失败，不能退化成「跳过一致性检查」
+
+- **What**: build/qa 两处 keytool 管道都 `set -euo pipefail`，解析出的 `DIGEST` 为空直接 `exit 1`；`qa_check.py` 收到显式空 `--expect-cert-sha256` 判 FAIL，不再是静默跳过。
+- **Why**: 旧实现 `DIGEST` 为空时给 `qa_check` 传空串，`if expect_cert:` 让「证书与发布密钥一致」整条检查消失，只剩 DN 是否含 "Android Debug" 的弱判断——门禁静默失效比放宽更危险。
+- **Tradeoffs**: 口令 / alias 配置错误会直接挡住发布，需要修环境而不是绕过。
+- **Watch out**: QA 的「无 Secrets」分支（fork PR）仍保留 `--allow-debug-cert`，不要把发布侧的要求混进那条分支。
+- **Source**: a061049

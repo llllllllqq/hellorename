@@ -2,7 +2,7 @@
 
 > 当前共识快照，不是原始记录。演进用 `git log --grep="MODULE: test/jvm"` 查。
 >
-> Last distilled: 2026-12-05（HEAD = 9f70044）
+> Last distilled: 2026-12-06（HEAD = 279d525）
 
 ## Active
 
@@ -30,7 +30,7 @@
 - **Watch out**: 移动 `file_paths.xml` 或改路径名要同步该用例与 `CacheStore` 注释。
 - **Source**: bcbe611
 
-### D4: 测试计数（88）是文档契约，增删必须三处同步
+### D4: 测试计数（90）是文档契约，增删必须三处同步
 
 - **What**: README「构建」、CHANGELOG 对应版本、`docs/milestones.md` 都写 88；CI 实际条数不符时先查是否有测试被跳过/未被收集。
 - **Why**: 数字是「验证强度」的公开承诺，也是 review 时的信号。

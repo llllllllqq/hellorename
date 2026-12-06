@@ -47,7 +47,7 @@ HelloRename 就是干这件事的：
 | 保存到下载：10+ 走 MediaStore、7–9 走 SAF，全程零权限 | 写自己新建进 `Downloads` 的文件在 scoped storage 下不需要任何权限，保住“零权限”卖点；老系统退回系统选择器，只多一次确认，也不用申请 `WRITE_EXTERNAL_STORAGE`（那会让 QA 体检的权限门禁失败）。 |
 | 只有能读到文件大小时才走 `FileChannel.transferTo`，并按字节数校验；拿不到大小（pipe 型 Provider）或校验不符就退回 64 KiB 流复制 | `transferTo` 允许“少传”甚至返回 0，只有在 `statSize` 可校验时才敢用零拷贝；pipe 型 Provider 走流复制，两条路都不会把不完整的文件当成成功。 |
 | 启动分享面板**之前**先写交付标记，写失败就不分享 | 旧实现先弹面板再写标记：进程在中间被杀（或磁盘已满）时，目标 App 拿到的 URI 没有跨进程保护，下一次清理就会把它变成死链。写不进去时宁可不发，也不把死链交给对方。代价是用户在分享面板里取消时，这份缓存仍会按已交付保温 24 小时。 |
-| 未知大小的流最多复制 2GB，并且不超过“可写空间 - 动态预留” | 导出的 Activity 可以被任意 Provider 触发；没有上限的 pipe 流可以把设备存储填满。已知大小仍按实际大小预检，未知大小才用这个兜底上限。 |
+| 复制有硬上限：已知大小按发送方声明的字节数封顶，未知大小用 2GB 且不超过“可写空间 - 动态预留” | 导出的 Activity 可以被任意 Provider 触发：没有上限的 pipe 流、或谎报 `OpenableColumns.SIZE` 的 Provider 都能把设备存储填满。已知大小按声明值封顶（实际流更长就按复制失败处理），未知大小才用 2GB 兜底。 |
 
 ### 会不会中途多留一份副本？
 
@@ -91,7 +91,7 @@ HelloRename 就是干这件事的：
 ### 云端（推荐，本仓库就是这么发的包）
 
 - 推到 `main` / 开 PR → `QA` workflow：单元测试 → Lint 门禁 → 知识层结构自检 → 构建 release APK → APK 出厂体检；同时并行跑云端模拟器 UI 验证。QA 产物带 `.debug` 包名后缀（`moe.hellorename.debug`），可以和正式包同时装在手机上。
-- 打 `v*` tag → `Release APK` workflow：**先跑云端模拟器 UI 验证** → 要求签名 Secrets → 构建 → 体检 → 创建 Release（附 APK 与 `SHA256SUMS.txt`，说明自动取自 `CHANGELOG.md`）。
+- 打 `v*` tag → `Release APK` workflow：**先跑云端模拟器 UI 验证** → 校验 tag 指向 `main` → 跑单测 + Lint 门禁 → 要求签名 Secrets → 构建 → 体检 → 创建 Release（附 APK 与 `SHA256SUMS.txt`，说明自动取自 `CHANGELOG.md`）。
 
 ### 云端模拟器验证（发布前硬门槛）
 
@@ -159,7 +159,7 @@ gradle assembleRelease                               # 仓库没有 Gradle wrapp
 环境：JDK 17、Gradle 9.6.0、AGP 9.4.1、Kotlin 2.4.21、compileSdk 36、targetSdk 36、minSdk 24。单元测试：
 
 ```bash
-gradle test                    # 88 条 JVM 单测（文件名/缓存/流复制/操作代际/校验值/时间戳）
+gradle test                    # 90 条 JVM 单测（文件名/缓存/流复制/操作代际/校验值/时间戳）
 gradle connectedDebugAndroidTest   # 需要模拟器或真机；API 36 门禁，24 条 instrumentation
 ```
 

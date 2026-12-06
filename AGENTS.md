@@ -60,7 +60,7 @@
 - 不提交 APK、`*.jks`、`keystore.properties`、`local.properties`、`.verify/` 里的分析产物；`.android-user/`、`.tooling/`、`.verify/` 已在 ignore 列表，别改。
 - 不 force push、不重写已发布的 tag、不动 `main` 历史。
 - 用户说「只分析 / 先别改」时：只读代码、查文档，给结论和取证命令，不动代码不提交。
-- 测试计数：JVM **88** 条、API 36 instrumentation **24** 条。增删测试后同步 README 与 CHANGELOG，并更新 `docs/milestones.md`。
+- 测试计数：JVM **90** 条、API 36 instrumentation **24** 条。增删测试后同步 README 与 CHANGELOG，并更新 `docs/milestones.md`。
 
 ## 5. 多机维护与发版
 

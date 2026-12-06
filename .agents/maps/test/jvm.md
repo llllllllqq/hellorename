@@ -6,7 +6,7 @@
 
 ## 职责
 
-用纯 JVM JUnit 锁住「不碰 Android API 的规则层」：缓存清理规则与磁盘行为、文件名清洗/截断、校验值、流复制、操作代际。共 88 条（CacheCleanerTest 32、FileNameUtilsTest 39、FileDigestUtilsTest 7、StreamCopierTest 7、OperationRegistryTest 3），由 QA 的 `gradle test` 执行。
+用纯 JVM JUnit 锁住「不碰 Android API 的规则层」：缓存清理规则与磁盘行为、文件名清洗/截断、校验值、流复制、操作代际。共 90 条（CacheCleanerTest 34、FileNameUtilsTest 39、FileDigestUtilsTest 7、StreamCopierTest 7、OperationRegistryTest 3），由 QA 的 `gradle test` 执行。
 
 ## 入口与关键类型
 

@@ -2,7 +2,7 @@
 
 > 当前共识快照，不是原始记录。演进用 `git log --grep="MODULE: ci/release"` 查。
 >
-> Last distilled: 2026-12-05（HEAD = 9f70044）
+> Last distilled: 2026-12-06（HEAD = a061049）
 
 ## Active
 
@@ -37,3 +37,11 @@
 - **Tradeoffs**: 段落标题写错时 notes 质量下降但不报错，需要发完人工看一眼。
 - **Watch out**: `## [x.y.z]` 必须与 tag 去掉 `v` 后完全一致；日期不影响匹配。
 - **Source**: 254ea49、aa06764
+
+### D5: 发布前在 release job 内重跑单测与 Lint，tag 必须指向 main
+
+- **What**: `build.yml` 的 `release` job checkout 用 `fetch-depth: 0`；tag 构建先用 `git merge-base --is-ancestor HEAD origin/main` 校验，再跑 `gradle test` + `lintRelease` + `lint_summary.py`，全绿才继续签名构建。
+- **Why**: `qa.yml` 只在 main push / PR 触发，tag push 不跑 QA；旧 release job 只有结构自检 + 体检，红单测 / Lint 的提交也能签名发版。
+- **Tradeoffs**: 发布耗时多 1–2 分钟；同一套测试命令在 QA 与 Release 两处重复，需要同步维护。
+- **Watch out**: 改测试 / Lint 命令要两处一起改；tag 必须从已验证的 main 打（AGENTS §5）。
+- **Source**: a061049

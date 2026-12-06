@@ -1,6 +1,6 @@
 # 待办：外部评审吸收清单（2026-12-06）
 
-> 状态：**未排期**。用户现在没时间，只先把评审结论沉淀下来；处理完一条就把状态改成 `✅ 已完成（<提交 hash>）`，并在对应 `.agents/maps/` / `.agents/decisions/` 里落实，再删掉对应行或整节。
+> 状态：**P0 已修（v2.4.2）**，P1/P2 仍未排期。处理完一条就把状态改成 `✅ 已完成（<提交 hash>）`，并在对应 `.agents/maps/` / `.agents/decisions/` 里落实，再删掉对应行或整节。
 >
 > 来源：[`docs/rounds/v2.4.1-peer-review.md`](rounds/v2.4.1-peer-review.md)（外部同行评审原文，审计基线 `dd17500`，即 v2.4.1 发布前）。本文件是「待办」，不是现状快照；现状看 `.agents/maps/`。
 >
@@ -22,13 +22,13 @@
 
 | # | 项 | 判定 | 核对结果 | 建议 |
 | --- | --- | --- | --- | --- |
-| S-6 | 保存成功后 Activity 销毁会删掉已发布的 Downloads 文件 | ✅ | `SaveResult.Success` 分支先 `markDelivered(source)` 再做 Toast；`pendingMediaUri` 到 `finally` 才清。此时 `onDestroy` → `cancelOperations()` → `saveJob.cancel()`，`catch (CancellationException)` 和 `onDestroy` 的 `deleteMedia(media)` 都会删掉已 `IS_PENDING=0` 的成品；界面还会提示「上次保存被中断」 | 成功拿到 `out` 后立刻清 `pendingMediaUri`/标记 `delivered=true`，`deleteMedia` 前判 delivered；补一条「保存成功瞬间 recreate」的设备用例 |
-| S-3 | 发布链路不跑单测 / Lint，tag 可以指向任意提交 | ✅ | `build.yml` 的 `release` job 步骤只有 checkout → 结构自检 → JDK/Gradle → Secrets → keystore → 版本 → 构建 → 体检 → 发布；没有 `gradle test` / `lintRelease`。`qa.yml` 只 `push: branches: [main]` + PR，tag 不触发 | 二选一：release job 内补 test+lint，或让 tag push 触发 QA 且 `needs: qa`；再加「tag 必须指向 main 且该 sha QA 绿」校验 |
-| S-5 | 谎报 `OpenableColumns.SIZE` 可绕过 2GB 上限写满存储 | ✅ | `need > 0L` 时 `maxBytes = -1L`，`StreamCopier` 把 `-1` 当 `Long.MAX_VALUE`；`need` 来自发送方 Provider 的 `SIZE`，`hasRoomFor(free, 1)` 必然过 | 已知大小也设上限（`min(2GB, free - reserve)`，或至少 `min(need, 2GB)`）；补 `need > 0` 路径的单测（`CacheCleanerTest` 只测了纯函数） |
-| M-14 | 多文件保存永久持有用户目录读写授权 | ✅ | 目录选择回调里 `takePersistableUriPermission(tree, READ or WRITE)`；全仓库无 `releasePersistableUriPermission`；`docs/rounds/v1.3.2-fix-plan.md` 只要求删了单文件路径 | 删调用与 `FLAG_GRANT_PERSISTABLE_URI_PERMISSION`；确认 `openOutputStream` 只靠临时授权就够 |
-| S-1 | `.gitignore` 没有 `.verify/`，四处文档说已忽略 | ✅ | `.gitignore` 只有 `.tooling/`、`.gradle-home/`、`.android-user/`；本机靠 `.git/info/exclude` 的 `.verify/` 才干净。`AGENTS.md` §1.9/§4、`docs/tooling.md`、`commit-context` 技能都声称已忽略；`docs/release.md` 的发版步骤用 `git add -A` | `.gitignore` 加 `.verify/`；发版步骤改用显式 `git add <路径>` |
-| S-4 | 零权限门禁漏 `uses-permission-sdk-23` | ✅ | `qa_check.py` 的 manifest 树只找 `uses-permission`，badging 正则也只匹配 `uses-permission:` | 两侧同时查 `uses-permission-sdk-23`；并把「权限列表为空」与「解析失败」区分开 |
-| M-7 | 空指纹让证书一致性门禁整条消失 | ✅ | `build.yml` / `qa.yml` 的 keytool 管道没有 `pipefail`；`DIGEST` 为空时传 `--expect-cert-sha256 ""`，`if expect_cert:` 为假，只比较 DN 里有没有 "Android Debug" | `set -o pipefail`；解析空指纹直接失败；`qa_check.py` 把空字符串与未提供区分 |
+| S-6 | 保存成功后 Activity 销毁会删掉已发布的 Downloads 文件 | ✅ 已修（279d525） | `SaveResult.Success` 分支先 `markDelivered(source)` 再做 Toast；`pendingMediaUri` 到 `finally` 才清。此时 `onDestroy` → `cancelOperations()` → `saveJob.cancel()`，`catch (CancellationException)` 和 `onDestroy` 的 `deleteMedia(media)` 都会删掉已 `IS_PENDING=0` 的成品；界面还会提示「上次保存被中断」 | 成功拿到 `out` 后立刻清 `pendingMediaUri`/标记 `delivered=true`，`deleteMedia` 前判 delivered；补一条「保存成功瞬间 recreate」的设备用例 |
+| S-3 | 发布链路不跑单测 / Lint，tag 可以指向任意提交 | ✅ 已修（a061049） | `build.yml` 的 `release` job 步骤只有 checkout → 结构自检 → JDK/Gradle → Secrets → keystore → 版本 → 构建 → 体检 → 发布；没有 `gradle test` / `lintRelease`。`qa.yml` 只 `push: branches: [main]` + PR，tag 不触发 | 二选一：release job 内补 test+lint，或让 tag push 触发 QA 且 `needs: qa`；再加「tag 必须指向 main 且该 sha QA 绿」校验 |
+| S-5 | 谎报 `OpenableColumns.SIZE` 可绕过 2GB 上限写满存储 | ✅ 已修（279d525） | `need > 0L` 时 `maxBytes = -1L`，`StreamCopier` 把 `-1` 当 `Long.MAX_VALUE`；`need` 来自发送方 Provider 的 `SIZE`，`hasRoomFor(free, 1)` 必然过 | 已知大小也设上限（`min(2GB, free - reserve)`，或至少 `min(need, 2GB)`）；补 `need > 0` 路径的单测（`CacheCleanerTest` 只测了纯函数） |
+| M-14 | 多文件保存永久持有用户目录读写授权 | ✅ 已修（279d525） | 目录选择回调里 `takePersistableUriPermission(tree, READ or WRITE)`；全仓库无 `releasePersistableUriPermission`；`docs/rounds/v1.3.2-fix-plan.md` 只要求删了单文件路径 | 删调用与 `FLAG_GRANT_PERSISTABLE_URI_PERMISSION`；确认 `openOutputStream` 只靠临时授权就够 |
+| S-1 | `.gitignore` 没有 `.verify/`，四处文档说已忽略 | ✅ 已修（a061049） | `.gitignore` 只有 `.tooling/`、`.gradle-home/`、`.android-user/`；本机靠 `.git/info/exclude` 的 `.verify/` 才干净。`AGENTS.md` §1.9/§4、`docs/tooling.md`、`commit-context` 技能都声称已忽略；`docs/release.md` 的发版步骤用 `git add -A` | `.gitignore` 加 `.verify/`；发版步骤改用显式 `git add <路径>` |
+| S-4 | 零权限门禁漏 `uses-permission-sdk-23` | ✅ 已修（a061049） | `qa_check.py` 的 manifest 树只找 `uses-permission`，badging 正则也只匹配 `uses-permission:` | 两侧同时查 `uses-permission-sdk-23`；并把「权限列表为空」与「解析失败」区分开 |
+| M-7 | 空指纹让证书一致性门禁整条消失 | ✅ 已修（a061049） | `build.yml` / `qa.yml` 的 keytool 管道没有 `pipefail`；`DIGEST` 为空时传 `--expect-cert-sha256 ""`，`if expect_cert:` 为假，只比较 DN 里有没有 "Android Debug" | `set -o pipefail`；解析空指纹直接失败；`qa_check.py` 把空字符串与未提供区分 |
 
 ## 2. P1：CI / 工具 / 知识层可信度
 

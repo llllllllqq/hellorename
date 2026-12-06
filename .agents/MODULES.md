@@ -25,7 +25,7 @@ ID 里的 `/` 映射为子目录（`app/cache` → `.agents/maps/app/cache.md`�
 
 ## 测试（test/）
 
-- `test/jvm` — JVM 单元测试：`app/src/test/java/moe/hellorename/`（88 条）与「纯 `java.io` 规则层可单测」的约定；不依赖 Android 框架。
+- `test/jvm` — JVM 单元测试：`app/src/test/java/moe/hellorename/`（90 条）与「纯 `java.io` 规则层可单测」的约定；不依赖 Android 框架。
 - `test/instrumentation` — 设备测试与门禁用例：`app/src/androidTest/java/moe/hellorename/`（24 条）与 `app/src/debug/`（`TestFolderProvider`、debug manifest 的 `MANAGE_DOCUMENTS` 仅限 debug）。包含顶栏 56dp、深浅色、关于页、主流程与同 UID 陷阱的取证说明。
 
 ## 文档与知识层（docs/、.agents/）

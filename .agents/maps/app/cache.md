@@ -3,6 +3,8 @@
 > 静态现状快照，不是决策历史。设计理由见 `.agents/decisions/app/cache.md`。
 >
 > Verified: 2026-12-05（全量映射：通读 `CacheCleaner`、`CacheStore` 与 `MainActivity` 的调用点；独立核验 10 条断言，全部 confirmed）
+>
+> Maintained: 2026-12-06（定点刷新：`copyLimit` 对已知大小也按声明值封顶）
 
 ## 职责
 
@@ -47,7 +49,7 @@
 - 标记只按「本次真列到过」的集合 prune，清理期间新建的会话标记不会被误删。
 - 交付标记放在 `shared/` 之外：FileProvider 不该暴露状态文件，`shared/` 下也就只剩会话。
 - 会话名必须带 UUID：同一毫秒的两次会话、或时钟回拨后重启进程的会话号碰撞，都会让两次复制共用一个 `_incoming<ext>`。
-- 空间数字不可信（`need <= 0` 或 `free <= 0`）时不拦复制，交给真实写入失败兜底；未知大小流的硬上限是 2 GB。
+- 空间数字不可信（`need <= 0` 或 `free <= 0`）时不拦复制，交给真实写入失败兜底；复制上限统一走 `CacheCleaner.copyLimit`：已知大小按发送方声明的字节数封顶（`SIZE` 由对方提供，可能谎报），未知大小才用「2 GB 与可写空间-预留取小」。
 
 ## 已知问题 / 技术债
 
