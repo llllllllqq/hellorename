@@ -60,5 +60,6 @@ tag 推送 → checkout（完整历史）→ tag→main 校验 → 结构/常量
 ## 待验证
 
 - 最近 tag 的真实 run、证书指纹与 Release 资产未拉取，只按 workflow 文件判断。
-- `keytool` 在 JDK 17 下输出格式（取首个 `SHA256:` 行）未本地验证。
+- `keytool` 在 JDK 17 下输出格式（取首个 `SHA256:` 行）在 v2.4.2/v2.4.3 发布里已验证。
+- versionCode 单调推导的「上一 Release + 1」路径要到下一次发布（v2.4.4）才会真正走到；v2.4.3 是首次运行且 previous=0 走了 floor 兜底。
 - release APK 的包名/权限/签名等体检细节归 `ci/qa` 地图，本图只记调用契约。

@@ -38,6 +38,16 @@ CI 固定环境：JDK 17、Gradle 9.6.0（`gradle/actions/setup-gradle` 安装�
 
 ## 已验证的发布事实
 
+### v2.4.3（2026-12-06）
+
+- Release：https://github.com/llllllllqq/hellorename/releases/tag/v2.4.3（APK 5,987,735 B + `SHA256SUMS.txt` 88 B）
+- tag `v2.4.3` = `c267541`；Release workflow run `47596158666`：tag→main、结构自检、常量门禁、单测 112、Lint 门禁、build-tools 断言、模拟器 24 条、`qa_check --require-tools` 全部通过（本轮新增门禁首次在正式发布路径生效）
+- `versionName 2.4.3`、`versionCode **30**`（run number 30；floor 30；上一 Release 正文尚无 `versionCode:` 行，previous=0 走 floor 兜底；Publish 已写回 `versionCode: 30`，下一次会走 +1 路径）
+- `minSdk 24`、`targetSdk 36`；唯一权限 `moe.hellorename.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`；`AboutActivity exported=false`
+- APK SHA-256 `d3a702fa083699c9a22c556bdad7366a788052e95c63ca5ff92a5ab0964c8be0`（`sha256sum -c`、aapt2 badging、apksigner 均通过）；证书仍是 `3682cce6d8fbf859b9b0a90ef8818acc747c82bb5f9d97418a4e6749cb6ccaca`
+- `assets/readme.html` 47,082 B、`assets/readme.md` 24,263 B；dex 里能查到本轮新增符号（`MultiSelection`、`withProviderTimeout`、`saveTarget`、`consumeColdStartForce`、`FilePathGuard`、`hashCopiedFile`）
+- QA run `47595782206`：JVM **112** / API 36 instrumentation **24** 全绿（0 失败），count/facts 门禁均通过
+
 ### v2.4.2（2026-12-06）
 
 - Release：https://github.com/llllllllqq/hellorename/releases/tag/v2.4.2（APK 5,975,607 B + `SHA256SUMS.txt` 88 B）
