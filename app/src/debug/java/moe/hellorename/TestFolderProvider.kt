@@ -9,6 +9,7 @@ import android.provider.DocumentsContract.Document
 import android.provider.DocumentsContract.Root
 import android.provider.DocumentsProvider
 import java.io.File
+import java.io.FileNotFoundException
 
 /**
  * Debug-only DocumentsProvider：固定返回
@@ -19,6 +20,9 @@ import java.io.File
  *
  * 用于 instrumentation 验证文件夹分享的递归展开与目录结构保存。
  * release 构建不会包含它（manifest 在 src/debug）。
+ *
+ * documentId 来自外部 URI，本类刻意通过 [FilePathGuard] 做 canonical path 校验后再访问磁盘：
+ * 这是 DocumentsProvider 的样板写法，`root/../../databases/x` 这类值不能逃出 [root]。
  */
 class TestFolderProvider : DocumentsProvider() {
 
@@ -79,7 +83,9 @@ class TestFolderProvider : DocumentsProvider() {
         mode: String,
         signal: CancellationSignal?,
     ): ParcelFileDescriptor {
+        // documentId 完全受调用方控制：先过结构 + canonical path 校验，越界一律当文档不存在
         val file = fileFor(documentId)
+            ?: throw FileNotFoundException("unknown document: $documentId")
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
     }
 
@@ -98,7 +104,11 @@ class TestFolderProvider : DocumentsProvider() {
         }
         put(row, Document.COLUMN_DISPLAY_NAME, displayName)
         put(row, Document.COLUMN_MIME_TYPE, mimeFor(id))
-        put(row, Document.COLUMN_SIZE, if (mimeFor(id) == Document.MIME_TYPE_DIR) 0 else fileFor(id).length())
+        put(
+            row,
+            Document.COLUMN_SIZE,
+            if (mimeFor(id) == Document.MIME_TYPE_DIR) 0 else fileFor(id)?.length() ?: 0L,
+        )
         put(row, Document.COLUMN_LAST_MODIFIED, 0)
         put(row, Document.COLUMN_FLAGS, 0)
     }
@@ -109,7 +119,8 @@ class TestFolderProvider : DocumentsProvider() {
         else -> "application/octet-stream"
     }
 
-    private fun fileFor(id: String): File = File(root, id.removePrefix("root/"))
+    /** 只在 [root] 之内解析 documentId；越界/非法 id 返回 null（见 [FilePathGuard]） */
+    private fun fileFor(id: String): File? = FilePathGuard.resolveUnderRoot(root, id)
 
     private fun put(row: MatrixCursor.RowBuilder, column: String, value: Any?) {
         try {

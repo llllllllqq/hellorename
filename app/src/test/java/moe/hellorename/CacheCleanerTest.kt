@@ -485,6 +485,47 @@ class CacheCleanerTest {
         assertFalse(CacheState.shouldCleanup(now - 59_000L, force = false))
     }
 
+    @Test
+    fun `cold start force cleanup runs only once per process`() {
+        // 配置变更（深浅色/字体/语言）也会走 onCreate：只有本进程第一次需要强制全量清理，
+        // 后续 recreate 必须回到 10 分钟节流，否则每切一次主题就全量扫一遍 shared/。
+        assertTrue("进程第一次 onCreate 必须强制清理", CacheState.consumeColdStartForce())
+        assertFalse("同进程的 recreate 不能再次强制清理", CacheState.consumeColdStartForce())
+        CacheState.resetForTest()
+        assertTrue("resetForTest 之后（等价于新进程）重新获得一次强制清理", CacheState.consumeColdStartForce())
+    }
+
+    // ---------- 恢复：完整副本判定（M-16） ----------
+
+    @Test
+    fun `complete copy requires matching size when the source size is known`() {
+        val file = File(shared, "payload.bin").apply { writeBytes(ByteArray(16)) }
+        assertTrue(CacheStore.hasCompleteCopy(file, 16L))
+        assertFalse("大小不符说明复制被截断，不能当成完整副本", CacheStore.hasCompleteCopy(file, 17L))
+    }
+
+    @Test
+    fun `complete copy accepts any non empty file when the source size is unknown`() {
+        val file = File(shared, "payload.bin").apply { writeBytes(ByteArray(3)) }
+        assertTrue("SIZE 报不出来（-1）时只能退回“非空”下限", CacheStore.hasCompleteCopy(file, -1L))
+        assertTrue(CacheStore.hasCompleteCopy(file, 0L))
+    }
+
+    @Test
+    fun `empty or missing files are not complete copies`() {
+        val empty = File(shared, "empty.bin").apply { writeBytes(ByteArray(0)) }
+        assertFalse("空文件可能是复制刚被打断，重新复制更稳", CacheStore.hasCompleteCopy(empty, -1L))
+        assertFalse(CacheStore.hasCompleteCopy(empty, 0L))
+        assertFalse(CacheStore.hasCompleteCopy(null, 10L))
+        assertFalse(CacheStore.hasCompleteCopy(File(shared, "gone.bin"), 10L))
+    }
+
+    @Test
+    fun `a directory is not a complete copy`() {
+        val dir = File(shared, "some-dir").apply { mkdirs() }
+        assertFalse(CacheStore.hasCompleteCopy(dir, -1L))
+    }
+
     // ---------- 与 FileProvider 配置的耦合 ----------
 
     @Test

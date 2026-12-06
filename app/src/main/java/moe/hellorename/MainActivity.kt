@@ -40,10 +40,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import moe.hellorename.databinding.ActivityMainBinding
 import java.io.File
 import java.io.FileInputStream
@@ -54,6 +56,7 @@ import java.io.InputStream
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * 分享接收 → 改名 → 再分享 / 保存到下载。全应用零权限、纯前台 Activity。
@@ -101,6 +104,14 @@ class MainActivity : AppCompatActivity() {
 
     /** 多文件保存已经成功的下标：部分失败后重试只补没成功的 */
     private val multiSaved = mutableSetOf<Int>()
+
+    /**
+     * 本次多文件分享被截断掉的条数（见 [MultiSelection.MAX_MULTI_URIS]）。
+     * >0 表示来源给了超过上限的 URI，只处理了前 N 个；用于 Bundle 恢复与状态栏提示，
+     * 让用户知道“不是所有文件都会被保存”，而不是静默丢弃。
+     */
+    private var multiDropped = 0
+
     private var multiSaving = false
     private var multiAwaitingTree = false
     private var textPreparing = false
@@ -154,6 +165,12 @@ class MainActivity : AppCompatActivity() {
 
     /** SAF 选择器打开期间暂存“待保存”的缓存文件 */
     private var savePendingFile: File? = null
+
+    /**
+     * SAF 保存时写给 DocumentsUI 的最终标题（[FileNameUtils.saveTarget] 补过规范扩展名之后的名字）。
+     * Toast 必须用它而不是缓存文件名：无扩展名文件补了 .txt 后两者不同（M-17）。
+     */
+    private var savePendingName: String = ""
     private var saveGeneration = 0L
 
     /** 改名（含重复复制）正在进行：期间禁用按钮，并忽略再次触发 */
@@ -177,6 +194,14 @@ class MainActivity : AppCompatActivity() {
      */
     private val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    /**
+     * 专门跑“可能永久阻塞”的 Provider 调用的作用域（见 [withProviderTimeout]）。
+     * 与 lifecycleScope 解耦：Activity 销毁时不能等一个卡在 Binder 里的调用，只能放弃等待。
+     * 刻意不在 onDestroy 里 cancel：取消同样中断不了阻塞调用，反而会让“超时后迟到返回的
+     * PFD/流”拿不到结果、没法关掉；让它自然结束，结果按超时丢弃。
+     */
+    private val providerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     /** 拿到 MediaStore 插入的 URI 后立刻记下；Activity 在复制中途被销毁时用它兜底删除 */
     @Volatile
     private var pendingMediaUri: Uri? = null
@@ -192,6 +217,10 @@ class MainActivity : AppCompatActivity() {
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             val source = savePendingFile
             savePendingFile = null
+            // 缓存文件名可能因为补规范扩展名而与实际保存名不同（README → README.txt）：
+            // Toast 用当时写给 DocumentsUI 的标题，才和 Downloads 里的名字一致。
+            val savedName = savePendingName.ifEmpty { source?.name.orEmpty() }
+            savePendingName = ""
             val dest = result.data?.data
             val generation = saveGeneration
 
@@ -248,7 +277,7 @@ class MainActivity : AppCompatActivity() {
                     withContext(Dispatchers.IO) { markDelivered(source) }
                     handedOutPaths.add(source.absolutePath)
                     finishWithToast(
-                        getString(R.string.toast_saved, FileNameUtils.ellipsizeForToast(source.name)),
+                        getString(R.string.toast_saved, FileNameUtils.ellipsizeForToast(savedName)),
                     )
                 } else {
                     setButtonsEnabled(copyDone)
@@ -321,7 +350,9 @@ class MainActivity : AppCompatActivity() {
 
         // 冷启动强制清一次：删除是真实磁盘操作，必须离开主线程（旧实现在这里同步删，攒几个大文件就卡启动）。
         // 放在恢复之后：恢复出来的会话要先登记成 live，清理才不会把它当成旧会话。
-        startCleanup(force = true)
+        // 只在本进程第一次 onCreate 强制：配置变更（深浅色/字体/语言）也会走 onCreate，
+        // 每次都跳过节流全量扫一遍 shared/ 是白做的磁盘扫描，重建走普通节流即可。
+        startCleanup(force = CacheState.consumeColdStartForce())
     }
 
     /**
@@ -387,11 +418,15 @@ class MainActivity : AppCompatActivity() {
         outState.putString(KEY_LOCKED_EXT, lockedExt.orEmpty())
         outState.putStringArrayList(KEY_HANDED_OUT, ArrayList(handedOutPaths))
         outState.putString(KEY_SAVE_PENDING, savePendingFile?.absolutePath)
+        outState.putString(KEY_SAVE_PENDING_NAME, savePendingName)
         outState.putBoolean(KEY_WAS_SAVING, wasSaving || multiSaving || saveJob?.isActive == true)
         outState.putStringArrayList(KEY_MULTI_URIS, ArrayList(multiUris.map { it.toString() }))
         outState.putStringArrayList(KEY_MULTI_NAMES, ArrayList(multiNames))
         outState.putStringArrayList(KEY_MULTI_MIMES, ArrayList(multiMimes))
         outState.putIntegerArrayList(KEY_MULTI_SAVED, ArrayList(multiSaved))
+        // 列表已在入口按 MultiSelection.MAX_MULTI_URIS 截断，这里写进 Bundle 的永远是有界的小列表；
+        // 截断条数单独记，恢复后还能继续提示用户。
+        outState.putInt(KEY_MULTI_DROPPED, multiDropped)
         outState.putBoolean(KEY_MULTI_AWAITING_TREE, multiAwaitingTree)
         // 超大文本不进 Bundle（TransactionTooLarge 会直接把界面重建打崩）；缓存文件还在时无需重放文本。
         outState.putBoolean(KEY_TEXT_UNKNOWN, textUnknown)
@@ -639,8 +674,14 @@ class MainActivity : AppCompatActivity() {
         cancelOperations()
         releaseSessionDir()
 
+        // 入口先截断：URI 列表条数完全由发送方决定（ACTION_SEND_MULTIPLE 可以带几千个）。
+        // 不截断的话 scanMulti 会为每个 URI 做多次 Binder 调用，onSaveInstanceState 还会把
+        // 整份列表写进 Bundle 撞 TransactionTooLargeException；上面 [MultiSelection] 有详细理由。
+        val limited = MultiSelection.limit(uris)
+        multiDropped = uris.size - limited.size
+
         mode = ShareMode.MULTI
-        multiUris = uris
+        multiUris = limited
         multiNames = emptyList()
         multiMimes = emptyList()
         multiSaved.clear()
@@ -662,18 +703,19 @@ class MainActivity : AppCompatActivity() {
         checksums = null
         lockedExt = null
         savePendingFile = null
+        savePendingName = ""
         wasSaving = false
         preparingFile = false
         loadingMeta = false
         handedOutPaths.clear()
 
         setupMultiUi()
-        binding.oldNameText.text = getString(R.string.old_multi_loading, uris.size)
+        binding.oldNameText.text = getString(R.string.old_multi_loading, limited.size)
         binding.progress.isIndeterminate = true
         binding.progress.progress = 0
         binding.progress.visibility = View.VISIBLE
         setButtonsEnabled(false)
-        setStatus(getString(R.string.status_multi_reading, uris.size), isError = false)
+        setStatus(getString(R.string.status_multi_reading, limited.size), isError = false)
         readMultiMeta(generation, forwardIntent, declaredType)
     }
 
@@ -704,20 +746,44 @@ class MainActivity : AppCompatActivity() {
     ) {
         loadingMeta = true
         val roots = multiUris
+        // 默认名文案在主线程解析好再带进 IO：IO 线程不能 getString（配置变更期间 Resources
+        // 会被主线程替换，并发读属于未定义行为，见 L-12）。
+        val fallbackName = getString(R.string.fallback_name)
         lifecycleScope.launch {
+            var scanError: Throwable? = null
             val scan = try {
-                withContext(Dispatchers.IO) { scanMulti(roots, declaredType) }
+                // 元数据扫描是成百上千次裸 Binder 调用：Provider 永久阻塞时旧实现会让
+                // loadingMeta 永远是 true，活会话永不释放。这里套一个总时长上限。
+                withProviderTimeout(META_TIMEOUT_MS) {
+                    scanMulti(roots, declaredType, fallbackName)
+                }
+            } catch (cancel: CancellationException) {
+                throw cancel
             } catch (error: Throwable) {
                 Log.w(TAG, "multi scan failed", error)
+                scanError = error
                 null
+            } finally {
+                // 正常返回、异常、超时、以及协程取消都要复位：只要还是当前代际就清掉 loadingMeta，
+                // 否则 30 分钟后台宽限里的 busy 永远为真，会话再也不 unregister。
+                if (operations.isCurrent(generation)) loadingMeta = false
             }
             if (!isActive || !operations.isCurrent(generation) || mode != ShareMode.MULTI) return@launch
-            loadingMeta = false
             if (scan == null) {
                 copyDone = false
                 binding.progress.visibility = View.GONE
                 setButtonsEnabled(false)
-                setStatus(getString(R.string.status_multi_unreadable), isError = true)
+                // 超时（scanError == null）与扫描抛异常给不同提示，用户才知道该重新分享还是重试
+                setStatus(
+                    getString(
+                        if (scanError != null) {
+                            R.string.status_multi_unreadable
+                        } else {
+                            R.string.status_multi_timeout
+                        },
+                    ),
+                    isError = true,
+                )
                 return@launch
             }
             if (scan.files.isEmpty()) {
@@ -747,16 +813,21 @@ class MainActivity : AppCompatActivity() {
             setButtonsEnabled(true)
             val count = scan.files.size
             val skipped = scan.folders.size
+            // 被截断过就优先提示“只处理了前 N 个”：用户得知道剩下的文件不会出现在下载里。
             setStatus(
-                if (skipped > 0) {
-                    resources.getQuantityString(
+                when {
+                    multiDropped > 0 -> getString(
+                        R.string.status_multi_truncated,
+                        MultiSelection.MAX_MULTI_URIS,
+                        roots.size + multiDropped,
+                    )
+                    skipped > 0 -> resources.getQuantityString(
                         R.plurals.status_multi_skipped_folders,
                         skipped,
                         skipped,
                         count,
                     )
-                } else {
-                    resources.getQuantityString(R.plurals.status_multi_ready, count, count)
+                    else -> resources.getQuantityString(R.plurals.status_multi_ready, count, count)
                 },
                 isError = false,
             )
@@ -768,12 +839,20 @@ class MainActivity : AppCompatActivity() {
         val folders: List<Uri>,
     )
 
-    /** 只在 IO 线程调用：把来源分成“可保存的文件”和“被跳过的文件夹” */
-    private fun scanMulti(roots: List<Uri>, declaredType: String? = null): MultiScan {
+    /**
+     * 只在 IO 线程调用：把来源分成“可保存的文件”和“被跳过的文件夹”。
+     * [fallbackName] 必须由主线程解析后传入（本函数跑在 IO 线程，不能碰 Resources）。
+     */
+    private fun scanMulti(
+        roots: List<Uri>,
+        declaredType: String? = null,
+        fallbackName: String,
+    ): MultiScan {
         val files = mutableListOf<MultiEntry>()
         val folders = mutableListOf<Uri>()
         val allFolders = isDirectoryMime(declaredType)
-        roots.forEachIndexed { index, uri ->
+        // 第二道截断：即使调用方漏了入口截断，扫描量也有界（见 MultiSelection）
+        roots.take(MultiSelection.MAX_MULTI_URIS).forEachIndexed { index, uri ->
             val meta = try {
                 readSourceMeta(uri)
             } catch (_: Throwable) {
@@ -785,7 +864,7 @@ class MainActivity : AppCompatActivity() {
                 files.add(
                     MultiEntry(
                         uri = uri,
-                        name = multiDisplayName(meta, index),
+                        name = multiDisplayName(meta, index, fallbackName),
                         mime = meta.mime ?: mimeForExtension(FileNameUtils.split(meta.name).ext),
                     ),
                 )
@@ -831,9 +910,12 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** 多文件名只做清洗/长度限制，不改用户看到的名字；重名交给系统或目录内的唯一名逻辑 */
-    private fun multiDisplayName(meta: SourceMeta, index: Int): String {
-        val fallback = getString(R.string.fallback_name) + "_" + (index + 1)
+    /**
+     * 多文件名只做清洗/长度限制，不改用户看到的名字；重名交给系统或目录内的唯一名逻辑。
+     * [fallbackName] 由主线程解析后传入：本函数在 IO 线程（scanMulti 里）被调用，不能 getString。
+     */
+    private fun multiDisplayName(meta: SourceMeta, index: Int, fallbackName: String): String {
+        val fallback = fallbackName + "_" + (index + 1)
         val parts = FileNameUtils.split(meta.name)
         val base = parts.base.ifBlank { fallback }
         return FileNameUtils.buildFinalName(base, parts.ext, fallback)
@@ -875,6 +957,7 @@ class MainActivity : AppCompatActivity() {
         multiUris = emptyList()
         multiNames = emptyList()
         multiMimes = emptyList()
+        multiDropped = 0
         multiSaved.clear()
         multiSaving = false
         multiAwaitingTree = false
@@ -892,6 +975,7 @@ class MainActivity : AppCompatActivity() {
         checksums = null
         lockedExt = ".txt"
         savePendingFile = null
+        savePendingName = ""
         wasSaving = false
         preparingFile = false
         loadingMeta = false
@@ -1017,6 +1101,7 @@ class MainActivity : AppCompatActivity() {
         multiUris = emptyList()
         multiNames = emptyList()
         multiMimes = emptyList()
+        multiDropped = 0
         multiSaved.clear()
         multiSaving = false
         multiAwaitingTree = false
@@ -1042,6 +1127,7 @@ class MainActivity : AppCompatActivity() {
         preparingFile = false
         wasSaving = false
         savePendingFile = null
+        savePendingName = ""
         handedOutPaths.clear()
 
         hideChecksums()
@@ -1060,46 +1146,71 @@ class MainActivity : AppCompatActivity() {
         setStatus(getString(R.string.status_copying), isError = false)
 
         lifecycleScope.launch {
-            val meta = withContext(Dispatchers.IO) { readSourceMeta(uri) }
-            if (!isActive || !operations.isCurrent(generation)) return@launch
-            loadingMeta = false
+            try {
+                // 元数据加载可能撞上永久阻塞的 Provider：给等待设上限，超时按“读不到”处理。
+                // Binder 调用本身无法真正中断（卡住的线程会留在系统调用里），但我方的
+                // loadingMeta / 进度条 / 按钮必须能按时复位。
+                val meta = withProviderTimeout(META_TIMEOUT_MS) { readSourceMeta(uri) }
+                if (!isActive || !operations.isCurrent(generation)) return@launch
+                if (meta == null) {
+                    copyDone = false
+                    binding.progress.visibility = View.GONE
+                    setButtonsEnabled(false)
+                    setStatus(getString(R.string.status_meta_timeout), isError = true)
+                    return@launch
+                }
 
-            // 文件夹不再展开：跨应用分享拿不到子项授权，按纯文本处理这个路径/链接。
-            // intent.type 也是线索：有些来源给的 URI 连 MIME 都查不到（例如 file:// 路径）。
-            val directory = withContext(Dispatchers.IO) {
-                isDirectoryMime(declaredType) || isDirectoryUri(uri, meta.mime)
+                // 文件夹不再展开：跨应用分享拿不到子项授权，按纯文本处理这个路径/链接。
+                // intent.type 也是线索：有些来源给的 URI 连 MIME 都查不到（例如 file:// 路径）。
+                val directory = if (isDirectoryMime(declaredType)) {
+                    true
+                } else {
+                    // 这里还会再查一次文档 MIME（queryDocumentMime），同样可能被卡住
+                    withProviderTimeout(META_TIMEOUT_MS) { isDirectoryUri(uri, meta.mime) }
+                }
+                if (!isActive || !operations.isCurrent(generation)) return@launch
+                if (directory == null) {
+                    copyDone = false
+                    binding.progress.visibility = View.GONE
+                    setButtonsEnabled(false)
+                    setStatus(getString(R.string.status_meta_timeout), isError = true)
+                    return@launch
+                }
+                if (directory) {
+                    loadText(
+                        content = uri.toString(),
+                        forwardIntent = forwardIntent,
+                        folder = true,
+                    )
+                    return@launch
+                }
+
+                sourceMime = meta.mime
+                sourceSize = meta.size
+                var display = meta.name
+                if (display.isBlank()) display = getString(R.string.fallback_name)
+                originalName = display
+                val parts = FileNameUtils.split(display)
+                originalBase = parts.base
+                originalExt = parts.ext
+
+                binding.oldNameText.text = originalName
+                binding.pickButton.visibility = View.GONE
+                lockedExt = originalExt
+                binding.allowExtCheck.setOnCheckedChangeListener(null)
+                binding.allowExtCheck.isChecked = false
+                binding.allowExtCheck.isEnabled = originalExt.isNotEmpty()
+                binding.allowExtCheck.setOnCheckedChangeListener { _, isChecked -> applyExtLock(!isChecked) }
+                setInput(originalBase)
+                updateHint()
+
+                setStatus(getString(R.string.status_copying), isError = false)
+                startCopy(uri, generation)
+            } finally {
+                // 正常返回/异常/协程取消都要复位；只要还是当前代际就清掉。
+                // 悬着不清会让 30 分钟后台宽限里的 busy 永远为真，活会话再也不释放。
+                if (operations.isCurrent(generation)) loadingMeta = false
             }
-            if (!isActive || !operations.isCurrent(generation)) return@launch
-            if (directory) {
-                loadText(
-                    content = uri.toString(),
-                    forwardIntent = forwardIntent,
-                    folder = true,
-                )
-                return@launch
-            }
-
-            sourceMime = meta.mime
-            sourceSize = meta.size
-            var display = meta.name
-            if (display.isBlank()) display = getString(R.string.fallback_name)
-            originalName = display
-            val parts = FileNameUtils.split(display)
-            originalBase = parts.base
-            originalExt = parts.ext
-
-            binding.oldNameText.text = originalName
-            binding.pickButton.visibility = View.GONE
-            lockedExt = originalExt
-            binding.allowExtCheck.setOnCheckedChangeListener(null)
-            binding.allowExtCheck.isChecked = false
-            binding.allowExtCheck.isEnabled = originalExt.isNotEmpty()
-            binding.allowExtCheck.setOnCheckedChangeListener { _, isChecked -> applyExtLock(!isChecked) }
-            setInput(originalBase)
-            updateHint()
-
-            setStatus(getString(R.string.status_copying), isError = false)
-            startCopy(uri, generation)
         }
     }
 
@@ -1197,7 +1308,6 @@ class MainActivity : AppCompatActivity() {
         originalBase = state.getString(KEY_ORIGINAL_BASE).orEmpty()
         originalExt = state.getString(KEY_ORIGINAL_EXT).orEmpty()
         sourceSize = state.getLong(KEY_SOURCE_SIZE, -1L)
-        copyDone = state.getBoolean(KEY_COPY_DONE, false)
         checksums = readChecksums(state)
 
         val savedDir = state.getString(KEY_SESSION_DIR)?.let(::File)
@@ -1207,7 +1317,16 @@ class MainActivity : AppCompatActivity() {
         if (sessionDir == null) {
             sessionDir = currentFile?.parentFile?.takeIf { isSessionDir(it) }
         }
-        if (currentFile == null || checksums == null) copyDone = false
+        // 缓存里可能已经有一份完整副本：复制完成、但哈希还没算完时发生配置变更（深浅色/字体/语言），
+        // 保存的 copyDone=false + checksums=null。旧实现据此直接 startCopy —— 而 startCopy 会
+        // releaseSessionDir + 申请新目录，把这份完整副本丢掉：峰值占用翻倍，旧副本还会被
+        // 10 分钟 TTL 收走。现在：有校验值就直接按就绪恢复；没有校验值再按“文件存在且大小与源
+        // 一致”判定完整，只补跑哈希，只有文件缺失/大小不符才重新复制。
+        // （校验值存在说明复制+哈希都成功过，此时大小与声明值不符只可能是对方 SIZE 谎报，
+        //   不能因此把一个已经校验过的完整副本丢掉重来。）
+        val cachedFile = currentFile
+        val cachedComplete = CacheStore.hasCompleteCopy(cachedFile, sourceSize)
+        copyDone = cachedFile != null && checksums != null
 
         lockedExt = if (state.getBoolean(KEY_EXT_LOCKED, false)) {
             state.getString(KEY_LOCKED_EXT).orEmpty()
@@ -1219,6 +1338,7 @@ class MainActivity : AppCompatActivity() {
 
         val savedPending = state.getString(KEY_SAVE_PENDING)?.let(::File)
         savePendingFile = savedPending?.takeIf { it.isFile && isUnderSharedRoot(it) }
+        savePendingName = state.getString(KEY_SAVE_PENDING_NAME).orEmpty()
 
         binding.oldNameText.text =
             if (originalName.isBlank()) getString(R.string.old_name_none) else originalName
@@ -1260,6 +1380,18 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
+        if (cachedComplete && cachedFile != null) {
+            // 复制已经完成、只是哈希阶段被配置变更打断：缓存里那份就是完整副本，只补跑哈希。
+            // 用 copyJob 占住“有异步任务在跑”的位置，避免 onStart 的 maybeRetryCopy 又触发复制。
+            if (sessionDir != null) CacheState.register(sessionDir!!)
+            currentFile = cachedFile
+            copyDone = false
+            checksums = null
+            setButtonsEnabled(false)
+            copyJob = lifecycleScope.launch { hashCopiedFile(cachedFile, generation) }
+            return
+        }
+
         val uri = sourceUri
         if (uri != null) {
             // 复制没完成：保留输入，自动重试；失败时状态栏会明确提示。
@@ -1276,11 +1408,16 @@ class MainActivity : AppCompatActivity() {
 
     private fun restoreMulti(state: Bundle, generation: Long) {
         mode = ShareMode.MULTI
-        multiUris = state.getStringArrayList(KEY_MULTI_URIS)
+        val restoredUris = state.getStringArrayList(KEY_MULTI_URIS)
             ?.mapNotNull { runCatching { Uri.parse(it) }.getOrNull() }
             .orEmpty()
-        multiNames = state.getStringArrayList(KEY_MULTI_NAMES).orEmpty()
-        multiMimes = state.getStringArrayList(KEY_MULTI_MIMES).orEmpty()
+        // Bundle 里正常已经截断过；这里再截一次，兼容旧版本写下的超长状态。
+        // 三个列表按同一个下标范围截断，multiSaved 的下标才和它们对得上。
+        multiUris = MultiSelection.limit(restoredUris)
+        multiDropped = state.getInt(KEY_MULTI_DROPPED, 0) +
+            MultiSelection.droppedCount(restoredUris.size)
+        multiNames = state.getStringArrayList(KEY_MULTI_NAMES).orEmpty().take(multiUris.size)
+        multiMimes = state.getStringArrayList(KEY_MULTI_MIMES).orEmpty().take(multiUris.size)
         multiSaved.clear()
         state.getIntegerArrayList(KEY_MULTI_SAVED)
             ?.filter { it in multiUris.indices }
@@ -1301,6 +1438,7 @@ class MainActivity : AppCompatActivity() {
         checksums = null
         lockedExt = null
         savePendingFile = null
+        savePendingName = ""
         textContent = ""
         textUnknown = false
         textFromFolder = false
@@ -1371,9 +1509,11 @@ class MainActivity : AppCompatActivity() {
         }
         val savedPending = state.getString(KEY_SAVE_PENDING)?.let(::File)
         savePendingFile = savedPending?.takeIf { it.isFile && isUnderSharedRoot(it) }
+        savePendingName = state.getString(KEY_SAVE_PENDING_NAME).orEmpty()
         multiUris = emptyList()
         multiNames = emptyList()
         multiMimes = emptyList()
+        multiDropped = 0
         multiSaved.clear()
         multiSaving = false
         multiAwaitingTree = false
@@ -1506,48 +1646,8 @@ class MainActivity : AppCompatActivity() {
             finishedGeneration = generation
 
             if (outcome == CopyOutcome.OK) {
-                // 复制成功后再回读缓存文件算校验值：这是真正会被分享/保存的那份文件。
-                // 如果写盘时发生损坏，用户拿这里的值和源文件对比就能发现。
-                binding.progress.isIndeterminate = true
-                binding.progress.progress = 0
-                binding.progress.visibility = View.VISIBLE
-                lastPercent.set(-1)
-                hashPercent.set(-1)
-                hashFinishedGeneration = -1L
-                setStatus(getString(R.string.status_hashing), isError = false)
-
-                val hashes = try {
-                    withContext(Dispatchers.IO) {
-                        FileDigestUtils.hashFile(
-                            file = target,
-                            cancelled = { !operations.isCurrent(generation) },
-                        ) { read, total -> onHashProgress(generation, read, total) }
-                    }
-                } catch (cancel: CancellationException) {
-                    throw cancel
-                } catch (_: Throwable) {
-                    null
-                }
-
-                if (!isActive || !operations.isCurrent(generation)) return@launch
-                hashFinishedGeneration = generation
-                if (hashes == null) {
-                    target.delete()
-                    currentFile = null
-                    releaseSessionDir()
-                    copyDone = false
-                    binding.progress.visibility = View.GONE
-                    setButtonsEnabled(true)
-                    setStatus(getString(R.string.status_hash_failed), isError = true)
-                    return@launch
-                }
-
-                checksums = hashes
-                showChecksums(hashes)
-                copyDone = true
-                binding.progress.visibility = View.GONE
-                setButtonsEnabled(true)
-                setStatus(getString(R.string.status_ready), isError = false)
+                // 复制成功后回读缓存文件算校验值（单独抽出来：配置变更恢复时也只补跑这一步）
+                hashCopiedFile(target, generation)
                 return@launch
             }
 
@@ -1582,6 +1682,56 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
+     * 复制完成后的哈希阶段：回读缓存文件算 MD5/SHA-1/SHA-256。
+     *
+     * 单独抽出来是因为配置变更恢复也要用它：缓存里已经有完整副本时只重跑本阶段、不再复制一次
+     * （见 [restoreSession]；旧实现会把完整副本丢掉重来）。
+     */
+    private suspend fun CoroutineScope.hashCopiedFile(target: File, generation: Long) {
+        binding.progress.isIndeterminate = true
+        binding.progress.progress = 0
+        binding.progress.visibility = View.VISIBLE
+        lastPercent.set(-1)
+        hashPercent.set(-1)
+        hashFinishedGeneration = -1L
+        setStatus(getString(R.string.status_hashing), isError = false)
+
+        val hashes = try {
+            withContext(Dispatchers.IO) {
+                FileDigestUtils.hashFile(
+                    file = target,
+                    cancelled = { !operations.isCurrent(generation) },
+                ) { read, total -> onHashProgress(generation, read, total) }
+            }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Throwable) {
+            null
+        }
+
+        if (!isActive || !operations.isCurrent(generation)) return
+        hashFinishedGeneration = generation
+        if (hashes == null) {
+            target.delete()
+            currentFile = null
+            releaseSessionDir()
+            copyDone = false
+            binding.progress.visibility = View.GONE
+            setButtonsEnabled(true)
+            setStatus(getString(R.string.status_hash_failed), isError = true)
+            return
+        }
+
+        // 回读的是真正会被分享/保存的那份文件：如果写盘时发生损坏，这里算出的值会和源文件对不上。
+        checksums = hashes
+        showChecksums(hashes)
+        copyDone = true
+        binding.progress.visibility = View.GONE
+        setButtonsEnabled(true)
+        setStatus(getString(R.string.status_ready), isError = false)
+    }
+
+    /**
      * 复制进度回调，来自 IO 线程，已做节流。
      * [generation] 是发起本次复制时的代际：旧代际的迟到回调、以及本代际已经出过
      * 最终结果之后的回调，一律丢弃——这正是“文案卡在 100% 不显示复制完成”的根源。
@@ -1591,10 +1741,12 @@ class MainActivity : AppCompatActivity() {
             val previous = lastReportedBytes.get()
             if (copied - previous < PROGRESS_BYTE_STEP) return
             if (!lastReportedBytes.compareAndSet(previous, copied)) return
-            val text = getString(R.string.status_copying_size, formatSize(copied))
+            // 本回调来自 IO 线程：资源字符串不能在这里 getString（配置变更期间主线程会替换
+            // Resources）。formatSize 是纯计算，可以在 IO；文案解析挪进 runOnUiThread。
+            val size = formatSize(copied)
             runOnUiThread {
                 if (isStale(generation)) return@runOnUiThread
-                setStatus(text, isError = false)
+                setStatus(getString(R.string.status_copying_size, size), isError = false)
             }
             return
         }
@@ -1668,6 +1820,63 @@ class MainActivity : AppCompatActivity() {
     /** 复制结果：只有 [OK] 才允许继续交付 */
     private enum class CopyOutcome { OK, NO_SPACE, TOO_LARGE, SOURCE_UNAVAILABLE, FAILED }
 
+    /** [withProviderTimeout] 的结果包装：区分“正常返回（值可能为 null）”与“调用抛异常”。 */
+    private sealed interface ProviderCall<out T> {
+        data class Done<T>(val value: T) : ProviderCall<T>
+        data class Failed(val error: Throwable) : ProviderCall<Nothing>
+    }
+
+    /**
+     * 给“可能永久阻塞、又无法被取消”的 Provider 调用套一个等待上限。
+     *
+     * 为什么不直接 `withTimeout { ... }`：元数据查询 / `openFileDescriptor` / `openInputStream`
+     * 都是阻塞的 Binder 调用，不检查协程的取消标志；withTimeout 只有在调用返回之后才会抛出，
+     * 真正卡死时根本回不来。这里把调用放到独立的 IO 协程里，等待方到 [timeoutMs] 就放弃等待：
+     * 卡住的线程仍会留在系统调用里（无法真正中断），但界面能按时复位 loadingMeta / 进度条 /
+     * 按钮，活会话不会永远挂着。
+     *
+     * @return 正常完成时返回结果；超时返回 null；[block] 抛出的异常原样重新抛出
+     *   （保留 SOURCE_UNAVAILABLE / NO_SPACE 等语义）。
+     * @param onLateResult 超时之后调用才返回的资源（PFD / InputStream）在这里关掉，避免泄漏 fd。
+     */
+    private suspend fun <T> withProviderTimeout(
+        timeoutMs: Long,
+        onLateResult: (T) -> Unit = { _ -> },
+        block: () -> T,
+    ): T? {
+        // 迟到的结果放这里：超时后仍然要能拿到它，把 PFD / InputStream 关掉，避免泄漏 fd。
+        // 调用抛出异常也包成 ProviderCall.Failed：超时后我们不再 await，如果让异常留在
+        // async 里没人取，就会被静默丢掉；包起来才能在任何路径上区分“成功”和“失败”。
+        val lateResult = AtomicReference<ProviderCall<T>?>(null)
+        val call = providerScope.async<ProviderCall<T>> {
+            val outcome = try {
+                ProviderCall.Done(block())
+            } catch (error: Throwable) {
+                ProviderCall.Failed(error)
+            }
+            lateResult.set(outcome)
+            outcome
+        }
+        // 注意：调用方协程被取消时这里会抛 CancellationException（不是超时），照常向上传播。
+        val outcome = withTimeoutOrNull(timeoutMs) { call.await() }
+        if (outcome == null) {
+            // 超时：不再等待。等这个调用将来完成时把资源关掉（它可能还要卡在 Binder 里很久）。
+            call.invokeOnCompletion { cause ->
+                if (cause == null) {
+                    val late = lateResult.get()
+                    if (late is ProviderCall.Done) {
+                        runCatching { onLateResult(late.value) }
+                    }
+                }
+            }
+            return null
+        }
+        return when (outcome) {
+            is ProviderCall.Done -> outcome.value
+            is ProviderCall.Failed -> throw outcome.error
+        }
+    }
+
     /**
      * 复制前的空间预检 + 复制。
      *
@@ -1677,7 +1886,7 @@ class MainActivity : AppCompatActivity() {
      *
      * 只在 IO 线程调用。
      */
-    private fun ensureRoomThenCopy(
+    private suspend fun ensureRoomThenCopy(
         dir: File,
         uri: Uri,
         target: File,
@@ -1721,10 +1930,11 @@ class MainActivity : AppCompatActivity() {
      * 所以**只有 statSize > 0 时才走它**，并且必须用 statSize 校验字节数：
      *  - statSize == 0：不再走“空文件成功”快路径，统一读流到 EOF，避免 pseudo-file 报 0 但有内容；
      *  - statSize < 0（管道型 Provider）：直接复用已经打开的 PFD 做流复制，不重复 open；
-     *  - 快路径校验不符：丢掉半成品，改走流复制。
+     *  - 快路径校验不符：丢掉半成品，**复用同一个 PFD**（seek 回 0）改走流复制，
+     *    不再向 Provider 二次 open——有的 Provider 只允许打开一次，重开会直接丢源。
      * 两条兜底路径都不会把不完整的文件当成成功。
      */
-    private fun copyUriToFile(
+    private suspend fun copyUriToFile(
         uri: Uri,
         target: File,
         cancelled: () -> Boolean,
@@ -1732,13 +1942,29 @@ class MainActivity : AppCompatActivity() {
         generation: Long,
     ): CopyOutcome {
         var pfd: ParcelFileDescriptor? = null
+        var openedStream: FileInputStream? = null
         try {
-            pfd = contentResolver.openFileDescriptor(uri, "r")
-            if (pfd == null) {
-                return streamCopyFromUri(uri, target, cancelled, maxBytes, generation)
-            }
+            // openFileDescriptor 也是 Provider 调用：永久阻塞时不能把复制任务吊死。
+            // 超时返回 null，按“打不开”走流复制兜底（那条路同样有超时）。
+            val opened = withProviderTimeout(
+                OPEN_TIMEOUT_MS,
+                onLateResult = { late: ParcelFileDescriptor? ->
+                    try {
+                        late?.close()
+                    } catch (_: Throwable) {
+                        // 超时后才返回的 PFD：关不掉也只能放弃
+                    }
+                },
+            ) { contentResolver.openFileDescriptor(uri, "r") } ?: return streamCopyFromUri(
+                uri,
+                target,
+                cancelled,
+                maxBytes,
+                generation,
+            )
+            pfd = opened
             val statSize = try {
-                pfd.statSize
+                opened.statSize
             } catch (_: Throwable) {
                 -1L
             }
@@ -1749,35 +1975,40 @@ class MainActivity : AppCompatActivity() {
                     target.delete()
                     return CopyOutcome.TOO_LARGE
                 }
-                val fast = tryFastCopy(pfd, target, statSize, cancelled, generation)
+                // PFD 只打开一次：这个 FileInputStream 在快路径失败后不能关，否则 fd 一起被关，
+                // 就没法用同一个 PFD 从头重来了。
+                val stream = FileInputStream(opened.fileDescriptor)
+                openedStream = stream
+                val fast = tryFastCopy(stream, target, statSize, cancelled, generation)
                 if (fast == CopyOutcome.OK) return CopyOutcome.OK
                 target.delete()
                 if (cancelled()) return CopyOutcome.FAILED
-                // 快路径失败/少传：先关掉 PFD，再重新开流从 0 开始复制。
-                // 对“只允许同时打开一次”的 Provider，不先关会导致重开直接失败。
-                try {
-                    pfd.close()
-                } catch (_: Throwable) {
-                    // ignore
-                }
-                pfd = null
-                return streamCopyFromUri(uri, target, cancelled, maxBytes, generation)
+                // 快路径少传/失败：把同一个 fd 定位回 0，从头做带字节上限的流复制。
+                // 半成品已在上面删掉；流复制仍按 EOF / 上限 / 字节数校验，不会把不完整文件当成功。
+                stream.channel.position(0L)
+                return streamCopy(stream, target, cancelled, maxBytes, generation)
             }
             // statSize <= 0：空文件或未知大小，统一走流复制，读到 EOF 才算完成。
             // 复用已经打开的 PFD，避免对“只允许打开一次”的 Provider 再开一次流。
-            return FileInputStream(pfd.fileDescriptor).use { input ->
-                streamCopy(
-                    input = input,
-                    target = target,
-                    cancelled = cancelled,
-                    maxBytes = maxBytes,
-                    generation = generation,
-                )
-            }
+            val stream = FileInputStream(opened.fileDescriptor)
+            openedStream = stream
+            return streamCopy(stream, target, cancelled, maxBytes, generation)
+        } catch (cancel: CancellationException) {
+            // 复制任务被取消（换分享/销毁）：清掉半成品，取消继续往上抛
+            target.delete()
+            throw cancel
         } catch (error: Throwable) {
             target.delete()
             return outcomeFor(error)
         } finally {
+            // 先关包着 fd 的流，再关 PFD；同一个 fd 的第二次 close 会失败，忽略。
+            if (openedStream != null) {
+                try {
+                    openedStream.close()
+                } catch (_: Throwable) {
+                    // ignore
+                }
+            }
             if (pfd != null) {
                 try {
                     pfd.close()
@@ -1788,9 +2019,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** 快路径：transferTo 可能返回 0/少传，必须用 statSize 校验，失败由调用方退回流复制 */
+    /**
+     * 快路径：transferTo 可能返回 0/少传，必须用 statSize 校验，失败由调用方退回流复制。
+     * [input] 由调用方创建并负责关闭：这里刻意不用 `use`，因为关闭流会连带关掉 PFD 的 fd，
+     * 快路径失败后还要用同一个 fd 从头重来。
+     */
     private fun tryFastCopy(
-        pfd: ParcelFileDescriptor,
+        input: FileInputStream,
         target: File,
         statSize: Long,
         cancelled: () -> Boolean,
@@ -1798,26 +2033,24 @@ class MainActivity : AppCompatActivity() {
     ): CopyOutcome {
         var complete = false
         try {
-            FileInputStream(pfd.fileDescriptor).use { input ->
-                FileOutputStream(target).use { output ->
-                    val inChannel = input.channel
-                    val outChannel = output.channel
-                    var position = 0L
-                    var total = 0L
-                    var stalls = 0
-                    while (!cancelled()) {
-                        val moved = inChannel.transferTo(position, CHUNK_SIZE, outChannel)
-                        if (moved <= 0L) {
-                            if (++stalls >= MAX_STALLS) break
-                            continue
-                        }
-                        stalls = 0
-                        position += moved
-                        total += moved
-                        onCopyProgress(generation, total, statSize)
+            FileOutputStream(target).use { output ->
+                val inChannel = input.channel
+                val outChannel = output.channel
+                var position = 0L
+                var total = 0L
+                var stalls = 0
+                while (!cancelled()) {
+                    val moved = inChannel.transferTo(position, CHUNK_SIZE, outChannel)
+                    if (moved <= 0L) {
+                        if (++stalls >= MAX_STALLS) break
+                        continue
                     }
-                    complete = !cancelled() && total == statSize
+                    stalls = 0
+                    position += moved
+                    total += moved
+                    onCopyProgress(generation, total, statSize)
                 }
+                complete = !cancelled() && total == statSize
             }
         } catch (_: Throwable) {
             complete = false
@@ -1825,18 +2058,39 @@ class MainActivity : AppCompatActivity() {
         return if (complete) CopyOutcome.OK else CopyOutcome.FAILED
     }
 
-    private fun streamCopyFromUri(
+    private suspend fun streamCopyFromUri(
         uri: Uri,
         target: File,
         cancelled: () -> Boolean,
         maxBytes: Long,
         generation: Long,
-    ): CopyOutcome = try {
-        val input = contentResolver.openInputStream(uri) ?: return CopyOutcome.FAILED
-        input.use { streamCopy(it, target, cancelled, maxBytes, generation) }
-    } catch (error: Throwable) {
-        target.delete()
-        outcomeFor(error)
+    ): CopyOutcome {
+        val input = try {
+            withProviderTimeout(
+                OPEN_TIMEOUT_MS,
+                onLateResult = { late: InputStream? ->
+                    try {
+                        late?.close()
+                    } catch (_: Throwable) {
+                        // 超时后才返回的流：关不掉也只能放弃
+                    }
+                },
+            ) { contentResolver.openInputStream(uri) } ?: return CopyOutcome.FAILED
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (error: Throwable) {
+            target.delete()
+            return outcomeFor(error)
+        }
+        return try {
+            input.use { streamCopy(it, target, cancelled, maxBytes, generation) }
+        } catch (cancel: CancellationException) {
+            target.delete()
+            throw cancel
+        } catch (error: Throwable) {
+            target.delete()
+            outcomeFor(error)
+        }
     }
 
     /** 兜底复制：带上限、可取消，读到 EOF 才算完整 */
@@ -2221,30 +2475,39 @@ class MainActivity : AppCompatActivity() {
     private fun mimeForExtension(ext: String): String =
         mimeFromExtension(ext) ?: FALLBACK_MIME
 
+    /** MIME 对应的规范扩展名（不含点）；MIME 表里没有登记时返回 null */
+    private fun canonicalExtensionOf(mime: String?): String? = try {
+        mime
+            ?.substringBefore(';')
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { MimeTypeMap.getSingleton().getExtensionFromMimeType(it) }
+    } catch (_: Throwable) {
+        // MIME 表查询失败按“没有规范扩展名”处理，绝不因此拦住保存
+        null
+    }
+
     /**
      * 保存时用的 MIME：源 MIME 的规范扩展名和当前扩展名冲突时改用扩展名推断的 MIME，
      * 避免 MediaStore 把 `desktop.ini` 保存成 `desktop.ini.txt`（text/plain → txt）。
      */
-    private fun mimeForSaving(ext: String, source: String?): String {
-        val canonical = try {
-            source
-                ?.substringBefore(';')
-                ?.trim()
-                ?.takeIf { it.isNotEmpty() }
-                ?.let { MimeTypeMap.getSingleton().getExtensionFromMimeType(it) }
-        } catch (_: Throwable) {
-            null
-        }
-        return FileNameUtils.chooseSaveMime(
+    private fun mimeForSaving(ext: String, source: String?): String =
+        FileNameUtils.chooseSaveMime(
             ext = ext,
             sourceMime = source,
-            canonicalExt = canonical,
+            canonicalExt = canonicalExtensionOf(source),
             extMime = mimeFromExtension(ext),
             fallback = FALLBACK_MIME,
         )
-    }
 
+    /**
+     * 对外声明的 MIME：扩展名没变时按源 MIME 推断，扩展名变了按扩展名推断。
+     *
+     * 没有扩展名（原文件就没有，或用户解锁后删掉）时也按源 MIME 推断：旧实现这里会退化成
+     * octet-stream，于是“原文件无扩展名”和“手动删空扩展名”两条保存路径行为不一致。
+     */
     private fun resolveMime(ext: String): String {
+        if (FileNameUtils.extensionKey(ext).isEmpty()) return mimeForSaving(ext, sourceMime)
         return if (ext.equals(originalExt, ignoreCase = true)) {
             mimeForSaving(ext, sourceMime)
         } else {
@@ -2259,11 +2522,15 @@ class MainActivity : AppCompatActivity() {
             ShareMode.FILE, ShareMode.TEXT -> prepareThenAct { file, generation ->
                 val finalName = file.name
                 val mime = resolveMime(FileNameUtils.split(finalName).ext)
+                // MediaStore 会按 MIME 的规范扩展名给无扩展名的 DISPLAY_NAME 补后缀
+                //（README → README.txt）。旧实现把补后缀留给系统，Toast 却报补之前的名字。
+                // 保存前自己补好，Toast / DISPLAY_NAME / MIME 三者才一致。
+                val saveTarget = FileNameUtils.saveTarget(finalName, mime, canonicalExtensionOf(mime))
                 binding.saveButton.isEnabled = false
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    saveViaMediaStore(file, finalName, mime, generation)
+                    saveViaMediaStore(file, saveTarget.name, saveTarget.mime, generation)
                 } else {
-                    saveViaSaf(file, finalName, mime, generation)
+                    saveViaSaf(file, saveTarget.name, saveTarget.mime, generation)
                 }
             }
             ShareMode.MULTI -> saveMulti()
@@ -2385,7 +2652,7 @@ class MainActivity : AppCompatActivity() {
      * 不经过缓存（不需要改名，也没有校验值）。失败会删除 pending 条目。
      */
     @RequiresApi(Build.VERSION_CODES.Q)
-    private fun insertUriIntoDownloads(
+    private suspend fun insertUriIntoDownloads(
         source: Uri,
         displayName: String,
         mime: String,
@@ -2409,8 +2676,18 @@ class MainActivity : AppCompatActivity() {
             val output = contentResolver.openOutputStream(out)
                 ?: throw IOException("openOutputStream returned null")
             output.use { outStream ->
-                val input = contentResolver.openInputStream(source)
-                    ?: throw IOException("openInputStream returned null")
+                // 源 URI 属于分享方 Provider：打开它也可能永久阻塞，给打开这一步设上限
+                val input = withProviderTimeout(
+                    OPEN_TIMEOUT_MS,
+                    onLateResult = { late: InputStream? ->
+                        try {
+                            late?.close()
+                        } catch (_: Throwable) {
+                            // 超时后才返回的流：关不掉也只能放弃
+                        }
+                    },
+                ) { contentResolver.openInputStream(source) }
+                    ?: throw IOException("openInputStream returned null or timed out")
                 input.use { inStream ->
                     val copied = StreamCopier.copy(inStream, outStream, cancelled = cancelled)
                     if (copied.outcome == StreamCopier.Outcome.CANCELLED) return false
@@ -2431,6 +2708,8 @@ class MainActivity : AppCompatActivity() {
             pendingMediaUri = null
             success = true
             true
+        } catch (cancel: CancellationException) {
+            throw cancel
         } catch (_: Throwable) {
             false
         } finally {
@@ -2457,7 +2736,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun saveUriToTree(
+    private suspend fun saveUriToTree(
         tree: Uri,
         source: Uri,
         displayName: String,
@@ -2481,8 +2760,18 @@ class MainActivity : AppCompatActivity() {
             val output = contentResolver.openOutputStream(document)
                 ?: throw IOException("openOutputStream returned null")
             output.use { outStream ->
-                val input = contentResolver.openInputStream(source)
-                    ?: throw IOException("openInputStream returned null")
+                // 源 URI 属于分享方 Provider：打开它也可能永久阻塞，给打开这一步设上限
+                val input = withProviderTimeout(
+                    OPEN_TIMEOUT_MS,
+                    onLateResult = { late: InputStream? ->
+                        try {
+                            late?.close()
+                        } catch (_: Throwable) {
+                            // 超时后才返回的流：关不掉也只能放弃
+                        }
+                    },
+                ) { contentResolver.openInputStream(source) }
+                    ?: throw IOException("openInputStream returned null or timed out")
                 input.use { inStream ->
                     val copied = StreamCopier.copy(
                         inStream,
@@ -2496,6 +2785,8 @@ class MainActivity : AppCompatActivity() {
             }
             success = true
             true
+        } catch (cancel: CancellationException) {
+            throw cancel
         } catch (_: Throwable) {
             false
         } finally {
@@ -2723,6 +3014,8 @@ class MainActivity : AppCompatActivity() {
             return
         }
         savePendingFile = source
+        // 记录写给 DocumentsUI 的最终标题：回调里 Toast 要用它，才和实际文件名一致
+        savePendingName = displayName
         saveGeneration = generation
         wasSaving = true
         setStatus(getString(R.string.status_saving), isError = false)
@@ -2740,6 +3033,7 @@ class MainActivity : AppCompatActivity() {
             pickSaveLocation.launch(intent)
         } catch (_: Throwable) {
             savePendingFile = null
+            savePendingName = ""
             wasSaving = false
             setButtonsEnabled(copyDone)
             setStatus(getString(R.string.status_save_failed), isError = true)
@@ -2991,6 +3285,7 @@ class MainActivity : AppCompatActivity() {
         multiUris = emptyList()
         multiNames = emptyList()
         multiMimes = emptyList()
+        multiDropped = 0
         multiSaved.clear()
         multiSaving = false
         multiAwaitingTree = false
@@ -3006,6 +3301,7 @@ class MainActivity : AppCompatActivity() {
         handedOutPaths.clear()
         lockedExt = ""
         savePendingFile = null
+        savePendingName = ""
         wasSaving = false
         loadingMeta = false
         preparingFile = false
@@ -3168,6 +3464,21 @@ class MainActivity : AppCompatActivity() {
         const val PROGRESS_BYTE_STEP = 4194304L  // 4 MiB
         const val BACKGROUND_GRACE_MS = 30 * 60 * 1000L
         const val EXTERNAL_STORAGE_AUTHORITY = "com.android.externalstorage.documents"
+
+        /**
+         * 元数据/目录识别这类 Binder 调用的等待上限。
+         * Provider 永久阻塞时，旧实现会让 loadingMeta 永远是 true、活会话永不释放；
+         * 10 秒足够正常 Provider 返回，坏掉/卡死的按失败处理。
+         */
+        const val META_TIMEOUT_MS = 10_000L
+
+        /**
+         * 打开源文件（PFD / InputStream）的等待上限。
+         * 和元数据分开：复制本身可能合法地跑很久，所以只给“打开”这一步设上限，
+         * 超时按复制失败处理，界面/状态机照样能恢复。
+         */
+        const val OPEN_TIMEOUT_MS = 10_000L
+
         const val MULTI_LIST_LIMIT = 8
         const val TEXT_PREVIEW_CHARS = 300
         const val MAX_TEXT_STATE_CHARS = 100_000
@@ -3192,11 +3503,13 @@ class MainActivity : AppCompatActivity() {
         const val KEY_LOCKED_EXT = "locked_ext"
         const val KEY_HANDED_OUT = "handed_out"
         const val KEY_SAVE_PENDING = "save_pending"
+        const val KEY_SAVE_PENDING_NAME = "save_pending_name"
         const val KEY_WAS_SAVING = "was_saving"
         const val KEY_MULTI_URIS = "multi_uris"
         const val KEY_MULTI_NAMES = "multi_names"
         const val KEY_MULTI_MIMES = "multi_mimes"
         const val KEY_MULTI_SAVED = "multi_saved"
+        const val KEY_MULTI_DROPPED = "multi_dropped"
         const val KEY_MULTI_AWAITING_TREE = "multi_awaiting_tree"
         const val KEY_TEXT_CONTENT = "text_content"
         const val KEY_TEXT_UNKNOWN = "text_unknown"

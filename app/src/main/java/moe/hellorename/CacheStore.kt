@@ -68,6 +68,23 @@ object CacheStore {
     ): List<CacheCleaner.Session> = sessionEntries(sharedRoot).map { describe(it, stateRoot, livePaths) }
 
     /**
+     * 恢复会话时判断缓存里是不是已经有一份完整副本。
+     *
+     * “完整”的判据：文件存在、字节数 > 0，且源大小可信时与源一致（`sourceSize <= 0` = 对方
+     * 报不出大小，只能退回“非空”这个下限）。0 字节不算——复制在写第一个字节前被打断也会留下
+     * 空文件，把它当成完整副本会让用户拿到一个空文件并提示“已就绪”。
+     *
+     * 只读文件元数据（stat），不读内容；恢复路径在主线程调用也可以接受，
+     * 和 `isFile`/`isSessionDir` 这类已有检查同级。
+     */
+    fun hasCompleteCopy(file: File?, sourceSize: Long): Boolean {
+        if (file == null || !file.isFile) return false
+        val size = file.length()
+        if (size <= 0L) return false
+        return sourceSize <= 0L || size == sourceSize
+    }
+
+    /**
      * 按 [CacheCleaner.shouldDelete] 的规则删掉过期会话，并顺手清掉已经没有主人的交付标记。
      *
      * [livePaths] 由调用方在开始前从 [CacheState] 取快照：清理期间新注册的会话一定很新，

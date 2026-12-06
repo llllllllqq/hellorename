@@ -37,6 +37,8 @@
     <string name="status_multi_reading">Reading %1$d shared items…</string>
     <string name="status_multi_empty">The share contains no files to save.</string>
     <string name="status_multi_unreadable">Could not read the shared items. Share them again.</string>
+    <string name="status_multi_timeout">Could not read the shared items in time (the other app may not be responding). Share them again.</string>
+    <string name="status_multi_truncated">Only the first %1$d of %2$d shared items are processed; the rest are ignored to keep the app responsive.</string>
     <string name="status_multi_saving">Saving file %1$d of %2$d…</string>
     <string name="status_multi_pick_folder">Choose a folder to save %1$d files.</string>
     <string name="status_multi_partial">Saved %1$d of %2$d files; %3$d failed. Tap Save to retry.</string>
@@ -48,6 +50,7 @@
     <string name="status_unknown_ready">Unrecognized share captured. Save the raw content, or Send to forward the original request.</string>
     <string name="status_text_expired">The shared text is no longer available. Share it again.</string>
     <string name="status_copying">Copying file…</string>
+    <string name="status_meta_timeout">Could not read the shared file in time (the other app may not be responding). Share it again.</string>
     <string name="status_copying_percent">Copying file… %1$d%%</string>
     <string name="status_copying_size">Copying file… %1$s</string>
     <string name="status_ready">Copy finished. Rename it and hit Send.</string>

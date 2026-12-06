@@ -39,6 +39,22 @@ val sigKeyPassword = secret("keyPassword", "SIGNING_KEY_PASSWORD")
 val hasReleaseSigning = sigStoreFile != null && sigStorePassword != null &&
     sigKeyAlias != null && sigKeyPassword != null
 
+if (!hasReleaseSigning) {
+    // 缺失时保留原有回退行为（release 用 debug 证书，保证本地/CI 都能出包），但必须让
+    // “这个 release 包其实是 debug 签名”在构建日志里看得见：结合 QA 侧空指纹可能整条跳过
+    // 证书校验的情况，异常路径上它很容易被误当成正式签名包发出去。发布始终走 CI（四项 Secrets 齐全）。
+    val missing = listOfNotNull(
+        "storeFile/SIGNING_STORE_FILE".takeIf { sigStoreFile == null },
+        "storePassword/SIGNING_STORE_PASSWORD".takeIf { sigStorePassword == null },
+        "keyAlias/SIGNING_KEY_ALIAS".takeIf { sigKeyAlias == null },
+        "keyPassword/SIGNING_KEY_PASSWORD".takeIf { sigKeyPassword == null },
+    )
+    logger.warn(
+        "WARNING: release 签名四件套不完整（缺 ${missing.joinToString()}），" +
+            "release 构建将回退到 debug 签名；本地调试可接受，发布必须走 CI。",
+    )
+}
+
 // 版本号 / applicationId 可由 CI 覆盖：
 //   -PversionName=1.2.3 -PversionCode=42 [-PapplicationIdSuffix=.debug]
 val appVersionName = (project.findProperty("versionName") as String?)?.takeIf { it.isNotBlank() } ?: "2.4.2"

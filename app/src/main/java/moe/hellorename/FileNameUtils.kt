@@ -142,6 +142,39 @@ object FileNameUtils {
     }
 
     /**
+     * 保存前的最终 (文件名, MIME)：给**没有扩展名**的文件名补上 MIME 的规范扩展名。
+     *
+     * 为什么必须补：MediaStore 写入 Downloads 时会用 MIME 的规范扩展名校正 `DISPLAY_NAME`，
+     * 例如 `DISPLAY_NAME=README` + `MIME=text/plain` 实际落盘是 `README.txt`。旧实现把补后缀
+     * 交给系统，Toast 却按补之前的名字提示，于是“Toast 说存成 README，Downloads 里是 README.txt”。
+     * 这里在保存前自己补好，Toast、`DISPLAY_NAME`、`MIME` 三者一致；
+     * 用户解锁扩展名后删空扩展名的路径也走同一条规则（MIME 已由调用方按源 MIME 推断），
+     * 不再出现“一条路径按源类型补 .txt、另一条退化成 octet-stream”的不一致。
+     *
+     * 只处理“完全没有扩展名”的情况：有扩展名时保持原样，扩展名与 MIME 的冲突仍由
+     * [chooseSaveMime] 处理。规范扩展名未知（MIME 表里没登记）时也不猜，交给系统原样处理。
+     */
+    data class SaveTarget(val name: String, val mime: String)
+
+    fun saveTarget(
+        displayName: String,
+        mime: String,
+        canonicalExt: String?,
+    ): SaveTarget {
+        val key = extensionKey(split(displayName).ext)
+        if (key.isNotEmpty()) return SaveTarget(displayName, mime)
+        val canonical = canonicalExt
+            ?.trim()
+            ?.removePrefix(".")
+            ?.lowercase(Locale.US)
+            ?.takeIf { it.isNotEmpty() }
+            ?: return SaveTarget(displayName, mime)
+        val ext = sanitizeExt(canonical)
+        if (ext.isEmpty()) return SaveTarget(displayName, mime)
+        return SaveTarget(displayName + ext, mime)
+    }
+
+    /**
      * 按 UTF-8 字节数截断，并且**绝不劈开一个多字节字符**。
      * 直接 `toByteArray().copyOf(n)` 会把汉字/emoji 截成半个字符（变成 U+FFFD）。
      */

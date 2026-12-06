@@ -319,6 +319,43 @@ class FileNameUtilsTest {
         )
     }
 
+    // ---------- saveTarget（无扩展名补规范扩展名，M-17） ----------
+
+    @Test
+    fun `saveTarget appends the canonical extension to a name without one`() {
+        // MediaStore 会把 README + text/plain 落成 README.txt；保存前自己补，Toast 才和实际一致
+        val target = FileNameUtils.saveTarget("README", "text/plain", "txt")
+        assertEquals("README.txt", target.name)
+        assertEquals("text/plain", target.mime)
+    }
+
+    @Test
+    fun `saveTarget keeps names that already have an extension`() {
+        val target = FileNameUtils.saveTarget("notes.md", "text/markdown", "txt")
+        assertEquals("notes.md", target.name)
+        assertEquals("text/markdown", target.mime)
+    }
+
+    @Test
+    fun `saveTarget normalizes a dotted canonical extension`() {
+        // 规范扩展名统一小写、不带点（与 chooseSaveMime 的 extensionKey 规则一致）
+        assertEquals("photo.jpg", FileNameUtils.saveTarget("photo", "image/jpeg", ".JPG").name)
+    }
+
+    @Test
+    fun `saveTarget leaves the name alone when no canonical extension is known`() {
+        val target = FileNameUtils.saveTarget("custom", "application/x-custom", null)
+        assertEquals("custom", target.name)
+        assertEquals("application/x-custom", target.mime)
+        assertEquals("custom", FileNameUtils.saveTarget("custom", "application/x-custom", " ").name)
+    }
+
+    @Test
+    fun `saveTarget treats a dotfile as having no extension`() {
+        // ".nomedia" 按 split 规则没有扩展名，保存时同样补规范扩展名
+        assertEquals(".nomedia.txt", FileNameUtils.saveTarget(".nomedia", "text/plain", "txt").name)
+    }
+
     // ---------- extensionKey ----------
 
     @Test

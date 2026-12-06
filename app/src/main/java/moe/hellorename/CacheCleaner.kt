@@ -166,6 +166,17 @@ object CacheState {
     private val liveDirs = mutableSetOf<String>()
     private var lastCleanupAt = 0L
 
+    /**
+     * 本进程是否已经做过冷启动强制清理。
+     *
+     * 为什么需要它：`MainActivity.onCreate` 每次都会跑，而深浅色/字体大小/语言变化都会走
+     * `onCreate`（这些不在 `configChanges` 里）。“强制清理”会跳过 10 分钟节流、全量扫一遍
+     * `shared/`，放在每次 recreate 里做等于每切一次主题就扫一次盘。冷启动（进程第一次创建界面）
+     * 才需要强制全量清一次，同进程后续的 recreate 走普通节流即可。
+     */
+    @Volatile
+    private var coldStartForceConsumed = false
+
     @Synchronized
     fun register(dir: File) {
         liveDirs.add(dir.absolutePath)
@@ -197,10 +208,22 @@ object CacheState {
         return true
     }
 
+    /**
+     * 冷启动是否还要做一次强制清理：同一个进程只放行第一次。
+     * 之后（配置变更 recreate、栈顶复用之外的重建）返回 false，让调用方退回节流清理。
+     */
+    @Synchronized
+    fun consumeColdStartForce(): Boolean {
+        if (coldStartForceConsumed) return false
+        coldStartForceConsumed = true
+        return true
+    }
+
     /** 仅供单元测试重置进程级状态 */
     @Synchronized
     fun resetForTest() {
         liveDirs.clear()
         lastCleanupAt = 0L
+        coldStartForceConsumed = false
     }
 }
