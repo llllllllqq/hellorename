@@ -38,7 +38,7 @@ docs/
   release.md               # 发版步骤与产物校验
   rounds/                  # 历史轮次（冻结，只归档不再更新）
 app/src/main/              # 产品代码（Kotlin，viewBinding，无 Compose）
-  java/moe/hellorename/    # MainActivity + 7 个协作者，见 MODULES.md
+  java/moe/hellorename/    # 8 个 Kotlin 文件：MainActivity、AboutActivity + 6 个纯 JVM 规则类，见 MODULES.md
   res/                     # 布局/主题/文案（默认英文，中文在 values-zh）
   assets/                  # 不提交；构建时生成 readme.html / readme.md
 app/src/test/              # JVM 单测（90 条）
@@ -63,7 +63,7 @@ tools/                     # md2html / qa_check / lint_summary / changelog_notes
 | 回收层 | `app/cache` | 双 TTL、活会话排除、清理与空间预检 |
 | 支撑 | `app/digest` / `app/ui` / `app/about` | 摘要算法、界面资源、关于页 |
 
-纯 `java.io` 的规则层（`CacheCleaner`/`CacheStore`/`FileNameUtils`/`FileDigestUtils`/`StreamCopier`）刻意不碰 Android API，所以能用普通 JUnit 直接测；`MainActivity` 只负责「在正确的线程、正确的时机调用它们」。
+纯 JVM 的规则层（`CacheCleaner`/`CacheStore`/`FileNameUtils`/`FileDigestUtils`/`StreamCopier`/`OperationRegistry`）刻意只用标准库、不碰 Android API，所以能用普通 JUnit 直接测；`MainActivity` 只负责「在正确的线程、正确的时机调用它们」。
 
 ## 「关于」页的文档管线
 

@@ -31,7 +31,7 @@ gh run list --limit 5
 | `.tooling/` | 其它工具缓存（gh config/state/cache） |
 | `.verify/` | 临时分析产物、下载的 APK、网页/AOSP 源码快照 |
 
-`.` 开头的目录都在 `.gitignore` 里，别改 ignore 列表，也别往里提交任何东西。
+`.` 开头的目录并非都在 `.gitignore` 里：被忽略的只有 `.tooling/`、`.gradle-home/`、`.android-user/`、`.verify/` 这类本地缓存目录；`.agents/`、`.github/` 是仓库内容，必须跟踪。别改 ignore 列表，也别往缓存目录里提交任何东西。
 
 ## 查 Android 官方文档
 
