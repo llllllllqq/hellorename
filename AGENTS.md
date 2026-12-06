@@ -89,4 +89,5 @@
 | 测试计数、CI 门禁、flaky、取证条件 | `docs/milestones.md` |
 | 环境、缓存、`android docs`、常用命令 | `docs/tooling.md` |
 | 发版与产物校验 | `docs/release.md` |
+| 待办 / 外部评审吸收清单（未排期） | `docs/backlog.md` |
 | 历史轮次（冻结，不再更新） | `docs/rounds/` |

@@ -203,6 +203,7 @@ gradle connectedDebugAndroidTest   # 需要模拟器或真机；API 36 门禁，
 | 测试计数、CI 门禁、已知盲区 | [`docs/milestones.md`](docs/milestones.md) |
 | 环境与常用命令 | [`docs/tooling.md`](docs/tooling.md) |
 | 发版步骤与产物校验 | [`docs/release.md`](docs/release.md) |
+| 待办 / 外部评审吸收清单 | [`docs/backlog.md`](docs/backlog.md) |
 | 历史轮次（冻结） | [`docs/rounds/`](docs/rounds/) |
 
 给 agent 的硬约束与知识闭环规则在 [`AGENTS.md`](AGENTS.md)；`.agents/`、`docs/` 的结构与索引一致性由 `tools/agents_check.py` 在 CI 里机械检查。改代码/文档后请按 `AGENTS.md` 第 0 节更新对应地图或决策。
