@@ -231,7 +231,13 @@ def manifest_checks(aapt2: str, apk: str, expected_authority: str) -> None:
     )
 
     # ---- 权限 ----
-    used = [attr_str(n["attrs"].get("name")) for n in find_children(tree, "uses-permission")]
+    # uses-permission-sdk-23 是 API 23+ 才生效的权限声明，同样是权限，必须一起查；
+    # 只管 uses-permission 的话，库把 INTERNET 声明成 sdk-23 就能绕过「零权限」门禁。
+    used = [
+        attr_str(n["attrs"].get("name"))
+        for tag in ("uses-permission", "uses-permission-sdk-23")
+        for n in find_children(tree, tag)
+    ]
     unexpected = [name for name in used if not name.endswith(SELF_PERMISSION_SUFFIX)]
     check(not unexpected, "没有多余的权限申请", ", ".join(unexpected))
     if used:
@@ -399,7 +405,7 @@ def badging_checks(
     else:
         add(WARN, "未能从 badging 解析 targetSdkVersion", "n/a")
 
-    permissions = re.findall(r"uses-permission: name='([^']+)'", out)
+    permissions = re.findall(r"uses-permission(?:-sdk-23)?: name='([^']+)'", out)
     unexpected = [name for name in permissions if not name.endswith(SELF_PERMISSION_SUFFIX)]
     check(
         not unexpected,
@@ -445,11 +451,13 @@ def signature_checks(
     if check(bool(digests), "能读到签名证书 SHA-256"):
         digest = digests[0].replace(":", "").lower()
         add(INFO, "签名证书 SHA-256", digest)
-        if expect_cert:
+        if expect_cert is not None:
+            # 空串不是「没提供」，而是调用方解析失败：静默跳过比检查失败更危险
+            expected = expect_cert.replace(":", "").lower()
             check(
-                digest == expect_cert.replace(":", "").lower(),
+                bool(expected) and digest == expected,
                 "签名证书与发布密钥一致（不是 debug 签名）",
-                f"实际 {digest} / 期望 {expect_cert}",
+                f"实际 {digest} / 期望 {expect_cert or '(空)'}",
             )
         dn = re.search(r"certificate DN:\s*(.+)", text)
         if dn:

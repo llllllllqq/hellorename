@@ -26,7 +26,9 @@ gh run list --limit 5                 # 最近一次 QA 必须是 success
 ## 2. 提交、push、等 QA
 
 ```bash
-git add -A && git commit -m "release: x.y.z"   # 一次只做发版这一件事
+# 显式列出发版文件，不要用 git add -A：.verify/ 里的分析产物只能留在本地
+git add app/build.gradle.kts .github/workflows/build.yml CHANGELOG.md
+git commit -m "release: x.y.z"                 # 一次只做发版这一件事
 git push origin main
 gh run list --limit 3                          # QA + emulator 都绿
 ```

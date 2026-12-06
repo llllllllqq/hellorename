@@ -52,7 +52,8 @@ jobs:
           STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
         run: |
-          set -e
+          # pipefail：keytool / grep 任一环失败都要让整条管道失败，不能只看最后的 tr
+          set -euo pipefail
           if [ -z "$KEYSTORE_BASE64" ]; then
             echo "::warning::没有签名 Secrets（fork PR 正常现象），本次签名检查放宽"
             echo "cert=" >> "$GITHUB_OUTPUT"
@@ -63,6 +64,10 @@ jobs:
           DIGEST="$(keytool -list -v -keystore "$RUNNER_TEMP/release.jks" \
             -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" \
             | grep -m1 'SHA256:' | awk '{print $2}' | tr -d ':' | tr 'A-Z' 'a-z')"
+          if [ -z "$DIGEST" ]; then
+            echo "::error::有签名 Secrets 但解析不出证书 SHA-256（口令 / alias 错误？）。空指纹会让证书一致性检查静默跳过，拒绝继续"
+            exit 1
+          fi
           {
             echo "cert=$DIGEST"
             echo "file=$RUNNER_TEMP/release.jks"
