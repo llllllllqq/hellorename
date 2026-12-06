@@ -1,6 +1,6 @@
 # 待办：外部评审吸收清单（2026-12-06）
 
-> 状态：**全部关闭**。P0 随 v2.4.2、P1/P2 随 v2.4.3（tag `c267541`，Release run `47596158666`）修复；本表保留作为复查清单：以后回归时按行重跑对应门禁/用例。
+> 状态：**除 L-11 外全部关闭**。P0 随 v2.4.2、P1/P2 随 v2.4.3（tag `c267541`，Release run `47596158666`）修复；L-11 只做了「精确依赖版本 + Dependabot 盯 Action」这一半（lockfile/verification-metadata 需要在 CI 里跑 Gradle 生成，模拟器镜像 revision 也不在 `android-emulator-runner` 的输入面里）。本表保留作为复查清单：以后回归时按行重跑对应门禁/用例。
 >
 > 来源：[`docs/rounds/v2.4.1-peer-review.md`](rounds/v2.4.1-peer-review.md)（外部同行评审原文，审计基线 `dd17500`，即 v2.4.1 发布前）。本文件是「待办」，不是现状快照；现状看 `.agents/maps/`。
 >
@@ -50,7 +50,7 @@
 | L-7 | Action 全部浮动 major tag，发布 job 持有 write + Secrets | ✅ 已修（dee3f05） | `actions/checkout@v7` 等都不是 SHA pin；无 Dependabot | 至少给 `build.yml` 的发布 job 的 Action 钉 SHA；开 Dependabot |
 | L-9 | lint 门禁 fail-open 默认值 | ✅ 已修（dee3f05） | `lint_summary.py` 用 `issue.get("severity", "Warning")` | 未知 severity 判 Error/FAIL |
 | L-10 | QA 侧 keytool 只校验 `KEYSTORE_BASE64` | ✅ 已修（dee3f05） | `qa.yml` 只判 `KEYSTORE_BASE64` 非空，其它三项空 → keytool 失败 → 退化成 `--allow-debug-cert` | QA 侧也四项全查，或直接跑同一段校验脚本 |
-| L-11 | 无 wrapper/lockfile/verification-metadata，产物不可复现 | ✅ 已修（本轮 docs 提交） | 仓库无 wrapper，依赖版本写在 build 文件里；`emulator-ui.yml` 的 `target: default` 拉最新镜像；2.4.0 重发后 APK SHA 变化可印证 | 至少给依赖加 lockfile/verification-metadata；镜像/工具链版本显式固定 |
+| L-11 | 无 wrapper/lockfile/verification-metadata，产物不可复现 | ⚠️ 部分修复（本轮 docs 提交） | 仓库无 wrapper，依赖版本写在 build 文件里；`emulator-ui.yml` 的 `target: default` 拉最新镜像；2.4.0 重发后 APK SHA 变化可印证 | 已做：依赖版本全部精确固定（无动态版本）+ Dependabot 盯 Actions；未做：lockfile/verification-metadata（需要在 CI 里跑一次 `gradle --write-locks`/生成元数据再提交）、模拟器镜像 revision 固定（action 不暴露该输入） |
 | S-2 | 决策文件「从 git 历史蒸馏」不成立 | ✅ 已修（本轮 docs 提交） | bootstrap 的 17 份 decisions 是一次手写（引用 31 个旧 commit 的 `Source`，那些提交没有决策块）；不过 2.4.1 起新提交已开始写 `# Decisions` 并蒸馏（`35dda6b`、`95cfab0`） | 历史 17 份标注「由提交标题 + 当时分析推断，非蒸馏结果」；新改动继续走 `# Decisions` → 蒸馏 |
 | L-4 | 知识层无过期机制；无 `## Superseded` 实例 | ✅ 已修（dee3f05） | 17 份 decisions 都只有 `## Active`；地图 `Verified` 只校验格式 | 给地图加「Verified 超过 N 个月在 CI 里 warning」；真正出现替换时走 `SUPERSEDES` |
 
