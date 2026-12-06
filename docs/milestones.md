@@ -14,12 +14,23 @@
 ## CI 门禁（三道）
 
 1. **QA**（push `main` / PR）：`gradle test` → `lintRelease` + `tools/lint_summary.py` 门禁 → `tools/agents_check.py` 知识层结构自检 → `assembleRelease`（`.debug` 包名）→ `tools/qa_check.py` 体检。
-2. **emulator-ui**（QA 与发布共用）：API 36 AVD（x86_64，`default` target）跑 instrumentation；覆盖顶栏 56dp/单标题/深浅色、关于页、主流程、多文件、文本、未知兜底、文件夹转文本。测试后上传 grep 截图与 UI dump 作为 artifact。
+2. **emulator-ui**（QA 与发布共用）：API 36 AVD（x86_64，`default` target）跑 instrumentation；覆盖顶栏 56dp/单标题/深浅色、关于页（含来源行仓库链接）、主流程、多文件、文本、未知兜底、文件夹转文本。测试后上传 grep 截图与 UI dump 作为 artifact。
 3. **Release**（push `v*`）：checkout 后先跑知识层结构自检，`needs: emulator-verify`，签名 Secrets 必须齐全（缺了直接失败），构建/体检/发布；Release notes 由 `tools/changelog_notes.py` 按 tag 从 CHANGELOG 抽取。
 
 CI 固定环境：JDK 17、Gradle 9.6.0（`gradle/actions/setup-gradle` 安装，仓库无 wrapper）、AGP 9.4.1、Kotlin 2.4.21、compileSdk/targetSdk 36、minSdk 24。模拟器：API 36、`x86_64`、`-no-window -gpu swiftshader_indirect -no-snapshot`，KVM 由 workflow 开权限。
 
-## 已验证的发布事实（v2.4.0）
+## 已验证的发布事实
+
+### v2.4.1（2026-12-06）
+
+- Release：https://github.com/llllllllqq/hellorename/releases/tag/v2.4.1（APK 5,975,103 B + `SHA256SUMS.txt` 88 B）
+- tag `v2.4.1` = `00735b4`；Release workflow run `47590397677`（`needs: emulator-verify`、知识层自检、4 个签名 Secrets、体检全绿）
+- `versionName 2.4.1`、`versionCode **28**`（run number，floor 27）；`minSdk 24`、`targetSdk 36`；唯一权限 `moe.hellorename.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`；`AboutActivity exported=false`
+- APK SHA-256 `c283221b5a61b5fe50ad337e390f66f72c4c3059a23996157424f94ed6e874b5`（下载后 `sha256sum -c`、aapt2 badging、apksigner 均通过）；证书仍是 `3682cce6d8fbf859b9b0a90ef8818acc747c82bb5f9d97418a4e6749cb6ccaca`
+- `assets/readme.html` 45,524 B、`assets/readme.md` 23,086 B（README 随 2.4.1 文案更新）
+- QA run `47589992867` 的模拟器证据：24 条 instrumentation 全绿（`AboutPageTest` 4 条，含来源行链接用例）
+
+### v2.4.0（2026-12-03，2026-12-05 重发）
 
 - Release：https://github.com/llllllllqq/hellorename/releases/tag/v2.4.0
 - 证书 SHA-256：`3682cce6d8fbf859b9b0a90ef8818acc747c82bb5f9d97418a4e6749cb6ccaca`（发布密钥，不是 debug 证书；`qa_check.py` 的期望值）
