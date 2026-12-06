@@ -2,7 +2,9 @@
 
 > 当前共识快照，不是原始记录。演进用 `git log --grep="MODULE: build/docgen"` 查。
 >
-> Last distilled: 2026-12-05（HEAD = 9f70044）
+> Last distilled: 2026-12-06（HEAD = fe09b70）
+>
+> 历史来源：2.4.0 之前的条目是按提交标题与当时分析归纳，不是 distill 自 `# Decisions` 块；2.4.1 起的新决策才由提交块蒸馏（见 `docs/rounds/v2.4.1-peer-review.md` 的 S-2）。
 
 ## Active
 
@@ -37,3 +39,11 @@
 - **Tradeoffs**: 新增要展示的文档要改脚本参数、任务输入和关于页锚点。
 - **Watch out**: `SECURITY.md`/`CONTRIBUTING.md` 不在其中（面向开发者，放仓库根即可），别误以为它们会出现在 App 里。
 - **Source**: 155db9c
+
+### D5: 表格/链接/转义共用一套判定，坏输入直接构建失败
+
+- **What**: `_split_row`/`_is_delimiter_row`/`_is_table_start`/`_is_table_row` 同时供渲染与 `check_source_counts` 使用（支持无前导竖线、`\|` 转义、代码围栏内不误判）；`_link` 加 scheme 白名单（http/https/mailto/tel/锚点/仓库相对路径），其它 scheme 报错并构建失败；占位符自检改成「模拟 themed() 替换后查 `{{` 残留」；URL 允许成对括号。
+- **Why**: 旧实现渲染与自检各用一句 `startswith("|")`，无前导竖线的 GFM 表格两边一起漏、静默压成段落；`javascript:`/`data:` 链接与列数不一致的表格也会悄悄进 APK 资产。
+- **Tradeoffs**: 新增两类「坏输入才炸」的构建失败；以后引入新 scheme 要显式加白名单。
+- **Watch out**: 改表格判定要同时看渲染与计数两条路径；现有 README 的输出必须保持不变（已逐字节对比）。
+- **Source**: fe09b70

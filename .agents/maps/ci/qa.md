@@ -4,7 +4,7 @@
 >
 > Verified: 2026-12-05（全量映射：读 qa.yml、qa_check.py、lint_summary.py，对照 emulator-ui.yml/build.yml/app build，核验 CI run 47522179436 日志；15 条断言 confirmed）
 >
-> Maintained: 2026-12-06（定点刷新：uses-permission-sdk-23 与空指纹失败、keystore pipefail）
+> Maintained: 2026-12-06（定点刷新：agents_check 硬化、count/facts 门禁、--require-tools、PR 不注入签名 Secrets）
 
 ## 职责
 
@@ -13,7 +13,10 @@ main push / PR / 手动触发时跑 JVM 单测、Lint（脚本门禁）、构建
 ## 入口与关键类型
 
 - `.github/workflows/qa.yml`：`qa` job（Test + Lint + APK check）与 `emulator-verify`（`uses: ./emulator-ui.yml`）。
-- `tools/qa_check.py`：APK 体检。从 `ANDROID_HOME`/`ANDROID_SDK_ROOT` 找最新 build-tools 的 `aapt2`/`apksigner`（再退 PATH）；缺工具降级 WARN，纯 zip 检查照跑。
+- `tools/qa_check.py`：APK 体检。从 `ANDROID_HOME`/`ANDROID_SDK_ROOT` 按版本元组找最新 build-tools 的 `aapt2`/`apksigner`；缺工具默认降级 WARN，传 `--require-tools` 时直接 FAIL。
+- `tools/count_check.py`：实际 JUnit / instrumentation 条数对 `docs/milestones.md` 的「当前测试计数」，并抽查 README/AGENTS/地图的复述（M-12/M-4）。
+- `tools/facts_check.py`：TTL/2GB/240B/56dp/versionName/versionCode 与代码常量、构建配置一致（M-4/M-5）。
+- `tools/agents_check.py`：结构自检 + 蒸馏基线 git 校验 + 期望模块清单（需完整历史）。
 - `tools/lint_summary.py`：Lint XML → 摘要 + 门禁，Fatal/Error 即失败；报告缺失也失败。
 
 `qa_check.py` 的检查项（分组）：
@@ -26,8 +29,8 @@ main push / PR / 手动触发时跑 JVM 单测、Lint（脚本门禁）、构建
 ## 数据流 / 生命周期
 
 1. 触发后 `qa` 与 `emulator-verify` 并行，QA 总状态两项都要绿。
-2. `qa` 顺序：`gradle test` → `gradle lintRelease` → `lint_summary.py` → `agents_check.py`（知识层结构自检）→ 可选解码 keystore → `gradle assembleRelease -PversionName=0.0.1-dev.${run} -PversionCode=${run} -PapplicationIdSuffix=.debug` → `qa_check.py --expect-package moe.hellorename.debug --expect-version-name …`（+ `--expect-cert-sha256` 或 `--allow-debug-cert`）→ 上传 qa-report。
-3. 签名：有 `SIGNING_KEYSTORE_BASE64` 才解码到 `$RUNNER_TEMP/release.jks` 并用 keytool 取证书 SHA-256；没有时告警、输出空 cert/file，检查改走 `--allow-debug-cert`。
+2. `qa` 顺序：`gradle test` → `count_check.py`（JVM 条数）→ `gradle lintRelease` → `lint_summary.py` → `agents_check.py` → `facts_check.py` → 可选解码 keystore → `gradle assembleRelease -PversionName=0.0.1-dev.${run} -PversionCode=${run} -PapplicationIdSuffix=.debug` → `qa_check.py --expect-package moe.hellorename.debug --expect-version-name … --require-tools`（+ `--expect-cert-sha256` 或 `--allow-debug-cert`）→ 上传 qa-report。
+3. 签名：`pull_request` 事件直接跳过解码并把签名相关 env 置空（PR 一律 debug 证书 + `--allow-debug-cert`）；其它事件有 `SIGNING_KEYSTORE_BASE64` 才解码，四项 Secrets 必须齐全，keytool 取证书 SHA-256，解析为空直接失败。
 4. 任一 step 非零即 job 红（qa_check 任一 FAIL 退出 1，WARN 不拦）；lint_summary/agents_check/qa_check 都写 `GITHUB_STEP_SUMMARY`。
 
 ## 依赖（入向 / 出向）
@@ -53,10 +56,10 @@ main push / PR / 手动触发时跑 JVM 单测、Lint（脚本门禁）、构建
 
 ## 已知问题 / 技术债
 
-- versionCode 只记 INFO 不校验；QA 的 `-PversionCode=${GITHUB_RUN_NUMBER}` 可能小于 release floor 20（floor 只在 `ci/release`）。
+- versionCode 只记 INFO 不校验；QA 的 `-PversionCode=${GITHUB_RUN_NUMBER}` 可能小于 release floor（单调性/floor 只在 `ci/release`）。
 - minSdk/targetSdk 解析失败、native 库、强制硬件特性只是 WARN，门禁放过。
 - 无 Secrets 时签名门禁放行 debug 证书且不比对（fork PR 有意；发布 workflow 要求 Secrets 齐全）；keytool 已加 `pipefail`、空指纹直接失败，不再退化成跳过。
-- tag 发布不消费 QA workflow（只 `needs` 模拟器并自己跑 `qa_check.py`）；知识层自检因此也在 Release workflow 里跑一遍，避免 tag 指向未过 QA 的提交时漏检。
+- tag 发布不消费 QA workflow：release job 自己跑 test/lint/agents/facts/qa_check，不依赖 QA 的 run 状态（tag 必须指向 main 由 Release 自己校验）。
 - lint 报告与 APK 路径硬编码，改变体名/构建类型要同步 workflow。
 
 ## 待验证

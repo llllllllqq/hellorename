@@ -2,7 +2,9 @@
 
 > 当前共识快照，不是原始记录。演进用 `git log --grep="MODULE: app/cache"` 查。
 >
-> Last distilled: 2026-12-06（HEAD = 279d525）
+> Last distilled: 2026-12-06（HEAD = fe09b70）
+>
+> 历史来源：2.4.0 之前的条目是按提交标题与当时分析归纳，不是 distill 自 `# Decisions` 块；2.4.1 起的新决策才由提交块蒸馏（见 `docs/rounds/v2.4.1-peer-review.md` 的 S-2）。
 
 ## Active
 
@@ -53,3 +55,11 @@
 - **Tradeoffs**: 大小声明不准的 Provider（例如枚举时与实际读取时不一致）会从「能保存」变成「复制失败」，属于有意的安全取舍。
 - **Watch out**: 不要为了兼容个别 Provider 把上限放大回无界；需要兼容时用固定小余量，并补单测。
 - **Source**: 279d525
+
+### D7: 冷启动强制清理每个进程只做一次
+
+- **What**: `CacheState.consumeColdStartForce()` 用进程级标记只放行第一次；`MainActivity.onCreate` 的 `startCleanup(force = …)` 用它的返回值，配置变更重建走普通 10 分钟节流。
+- **Why**: `onCreate` 在深浅色/字体/语言变化时都会跑，旧实现每次都强制全量扫 `shared/`，等于每切一次主题就扫一次盘。
+- **Tradeoffs**: 进程被杀后带 `savedInstanceState` 重建不再强制清理（符合「本进程只强制一次」）。
+- **Watch out**: 空间不足触发的强制清理必须继续用 `force=true`，不受这个标记影响。
+- **Source**: bcce41c

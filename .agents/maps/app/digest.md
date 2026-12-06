@@ -18,12 +18,12 @@
 
 ## 数据流 / 生命周期
 
-1. 复制成功（`CopyOutcome.OK`）后，`MainActivity.startCopy` 的协程切到 `Dispatchers.IO`，对刚写好的 `_incoming<ext>` 缓存文件调 `hashFile`，`cancelled` 传 `{ !operations.isCurrent(generation) }`。
-2. 进度回调 `onHashProgress` 按百分比节流、丢弃旧代际与已出最终结果的回调；复用复制进度条，期间发送/保存按钮保持禁用。
-3. 返回 `FileChecksums`：存入 `checksums`、`showChecksums` 渲染校验值区块，随后 `copyDone = true` 并放开按钮。
-4. 返回 null（取消）或抛异常（读失败）：协程先查代际与存活，已换代直接返回；真正失败时删除整个缓存文件、`releaseSessionDir`、置 `status_hash_failed`，不展示半套值。
-5. 校验值随状态进 `onSaveInstanceState`；恢复时 `readChecksums` 校验三个字符串长度 32/40/64，缺一个就当作没有，重建后重新显示、不重算。
-6. 「Copy all」用 `checksum_copy_all_format` 拼三行放剪贴板（属 `app/share-io` 的展示逻辑）。
+本模块只负责「读文件 → 三个摘要 → 回调」；谁在什么时候调用、进度怎么节流、结果怎么展示，归 `app/share-io`（`startCopy`/`onHashProgress`/`showChecksums`）与 `app/ui`。
+
+1. 调用方在 IO 线程对一个**已经完整写完**的文件调 `hashFile`；`cancelled` 由调用方提供（通常是代际校验），本模块每块读之前查一次。
+2. `hashFile` 顺序读完整个文件，每成功读一块回调一次 `onProgress(已读, total)`；不节流、不切线程。
+3. 正常结束返回 `FileChecksums`；被取消返回 `null`（不抛异常）；读失败抛 `IOException`。三种结果的分支处理与文件清理由调用方决定。
+4. 校验值进 `onSaveInstanceState` 之后的恢复校验属 `app/entry`；`readChecksums` 的长度检查归 `app/share-io`。
 
 ## 依赖（入向 / 出向）
 

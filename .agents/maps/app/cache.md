@@ -4,7 +4,7 @@
 >
 > Verified: 2026-12-05（全量映射：通读 `CacheCleaner`、`CacheStore` 与 `MainActivity` 的调用点；独立核验 10 条断言，全部 confirmed）
 >
-> Maintained: 2026-12-06（定点刷新：`copyLimit` 对已知大小也按声明值封顶）
+> Maintained: 2026-12-06（定点刷新：`copyLimit` 已知大小封顶、冷启动强制清理每进程只一次）
 
 ## 职责
 
@@ -20,7 +20,7 @@
 
 1. 复制前分配会话目录 `cacheDir/shared/<毫秒-会话号-UUID>/`，随即 `CacheState.register`（登记后清理不会碰它）。
 2. 复制前的空间预检由 `app/share-io` 调 `CacheCleaner.hasRoomFor(writableSpace(dir), need)`；不够时先 `cleanupCache(force = true)` 再判一次，仍不够就报空间不足。`writableSpace` 在 API 26+ 取 `max(usableSpace, getAllocatableBytes)`，只查询不 allocate。
-3. 清理触发点：冷启动（强制）、复用界面收到新分享、新建复制会话（后两者按 10 分钟节流）、空间不足（强制）、右上角垃圾桶（强制但只保留活会话）。清理始终在 `Dispatchers.IO`。
+3. 清理触发点：冷启动（本进程首次强制，`CacheState.consumeColdStartForce()`；配置变更重建走节流）、复用界面收到新分享、新建复制会话（后两者按 10 分钟节流）、空间不足（强制）、右上角垃圾桶（强制但只保留活会话）。清理始终在 `Dispatchers.IO`。
 4. `cleanup`：列出 `shared/` 条目 → 逐个 `describe` → `shouldDelete` → 删除并统计。只有「本次列到过、且确实已不在」的交付标记才会被 prune；`shared-state/` 里遗留的原子写 `.tmp` 文件超过 1 小时回收。
 5. 发送/保存前由 `app/save` 写交付标记（临时文件 + `fsync` + `rename`）；启动分享面板失败或代际失效时回滚标记。写不进去就**不**发起分享。
 6. 用户按 Home 后有 30 分钟后台宽限：宽限期内会话仍是 live；到期且没有复制/保存任务在跑才 `unregister`，之后由 10 分钟未交付 TTL 收走。从后台回来时 `maybeRetryCopy` 会在缓存被清掉后按原 URI 重试一次。
@@ -49,6 +49,7 @@
 - 标记只按「本次真列到过」的集合 prune，清理期间新建的会话标记不会被误删。
 - 交付标记放在 `shared/` 之外：FileProvider 不该暴露状态文件，`shared/` 下也就只剩会话。
 - 会话名必须带 UUID：同一毫秒的两次会话、或时钟回拨后重启进程的会话号碰撞，都会让两次复制共用一个 `_incoming<ext>`。
+- 冷启动的「强制」只对本进程第一次 `onCreate` 生效：否则深/浅色、字体、语言变化都会全量扫 `shared/`；空间不足的强制清理不受影响。
 - 空间数字不可信（`need <= 0` 或 `free <= 0`）时不拦复制，交给真实写入失败兜底；复制上限统一走 `CacheCleaner.copyLimit`：已知大小按发送方声明的字节数封顶（`SIZE` 由对方提供，可能谎报），未知大小才用「2 GB 与可写空间-预留取小」。
 
 ## 已知问题 / 技术债

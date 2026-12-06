@@ -90,8 +90,8 @@ HelloRename 就是干这件事的：
 
 ### 云端（推荐，本仓库就是这么发的包）
 
-- 推到 `main` / 开 PR → `QA` workflow：单元测试 → Lint 门禁 → 知识层结构自检 → 构建 release APK → APK 出厂体检；同时并行跑云端模拟器 UI 验证。QA 产物带 `.debug` 包名后缀（`moe.hellorename.debug`），可以和正式包同时装在手机上。
-- 打 `v*` tag → `Release APK` workflow：**先跑云端模拟器 UI 验证** → 校验 tag 指向 `main` → 跑单测 + Lint 门禁 → 要求签名 Secrets → 构建 → 体检 → 创建 Release（附 APK 与 `SHA256SUMS.txt`，说明自动取自 `CHANGELOG.md`）。
+- 推到 `main` / 开 PR → `QA` workflow：单元测试（含条数门禁）→ Lint 门禁 → 知识层结构自检 + 关键常量校验 → 构建 release APK → APK 出厂体检；同时并行跑云端模拟器 UI 验证（含 instrumentation 条数门禁）。QA 产物带 `.debug` 包名后缀（`moe.hellorename.debug`），可以和正式包同时装在手机上。
+- 打 `v*` tag → `Release APK` workflow：**先跑云端模拟器 UI 验证** → 校验 tag 指向 `main` → 跑单测 + Lint + 关键常量门禁 → 要求签名 Secrets 与 build-tools → 构建 → 体检 → 创建 Release（附 APK 与 `SHA256SUMS.txt`，说明自动取自 `CHANGELOG.md`，并带 `versionCode` 供下一次单调推导）。
 
 ### 云端模拟器验证（发布前硬门槛）
 
@@ -159,7 +159,7 @@ gradle assembleRelease                               # 仓库没有 Gradle wrapp
 环境：JDK 17、Gradle 9.6.0、AGP 9.4.1、Kotlin 2.4.21、compileSdk 36、targetSdk 36、minSdk 24。单元测试：
 
 ```bash
-gradle test                    # 90 条 JVM 单测（文件名/缓存/流复制/操作代际/校验值/时间戳）
+gradle test                    # 112 条 JVM 单测（文件名/缓存/流复制/操作代际/校验值/时间戳/多文件截断/路径校验）
 gradle connectedDebugAndroidTest   # 需要模拟器或真机；API 36 门禁，24 条 instrumentation
 ```
 
@@ -171,7 +171,7 @@ gradle connectedDebugAndroidTest   # 需要模拟器或真机；API 36 门禁，
 ## 已知限制
 
 - 改扩展名会同时改变对外声明的 MIME type，部分 App 会因此拒收（界面有提示）。
-- 多文件只允许保存，不能改名或发送；文件名保持原样（仅做非法字符/长度清洗）。
+- 多文件只允许保存，不能改名或发送；文件名保持原样（仅做非法字符/长度清洗）。单次分享最多处理前 **100** 个文件（超过会明确提示，避免恶意长列表把 Bundle/元数据扫描拖死）。
 - 文件夹分享不读取内容：`ACTION_SEND` 默认只授予那一个 URI，子项是另外的 URI，跨应用拿不到（需要 `FLAG_GRANT_PREFIX_URI_PERMISSION` 或 SAF 树授权）。应用不申请存储权限、也不绕过 Provider，所以统一把文件夹的 URI/路径当纯文本保存/转发；要传内容请多选文件或先打包。
 - “打开方式”收到的 `file://` 裸路径能进来但读不了：本应用没有存储权限，`/sdcard` 下的路径会被系统拒绝，界面会报“源文件不可用”。这类来源请改用文件管理器里的分享（`content://`）。
 - 只声明 MIME 的 `ACTION_VIEW` filter 只放行 `content:` / `file:`，`http(s)` 链接不会被本应用接管（浏览器里点链接不会弹到改名助手）。
@@ -185,6 +185,8 @@ gradle connectedDebugAndroidTest   # 需要模拟器或真机；API 36 门禁，
 - 新文件名按 **code point + UTF-8 字节数**截断（上限 240 字节，中文约 78 字，扩展名始终完整保留），因为 `ext4/f2fs` 的单个文件名上限是 255 字节而不是 255 个字符；emoji 不会被劈成半个。
 - 文案默认英文，中文放在 `values-zh`（所有中文语系都会命中）。
 - 复制字节数有硬上限：已知大小按发送方 Provider 声明的 `SIZE` 封顶（声明得比实际小会按复制失败处理），未知大小按 2GB 与「剩余空间 - 预留」取小。
+- 对方 Provider 卡死时，元数据读取/打开源文件最多等 10 秒，超时按「请重新分享」处理；卡住的系统调用本身无法中断（应用只能恢复自己的界面与缓存状态）。
+- 原文件没有扩展名时，保存到下载会按 MIME 的规范扩展名补一个后缀（例如 `README` → `README.txt`），Toast 提示的就是最终文件名。
 - 校验值是在复制完成后对缓存文件做一次完整回读计算的，因此大文件会额外花一次读盘时间；计算期间发送/保存按钮保持禁用并显示进度。
 - 分享面板弹出后你没法知道对方何时读完文件，所以临时文件已交付的按交付时刻保温 24 小时；未交付的在离开界面 30 分钟后按 10 分钟 TTL 回收。
 - 手动“清空缓存”会覆盖上面两条保温规则：除当前会话外全部删除，可能让其他应用正在读取的旧分享失效（确认框里有提示）。

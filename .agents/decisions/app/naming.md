@@ -2,7 +2,9 @@
 
 > 当前共识快照，不是原始记录。演进用 `git log --grep="MODULE: app/naming"` 查。
 >
-> Last distilled: 2026-12-05（HEAD = 9f70044）
+> Last distilled: 2026-12-06（HEAD = fe09b70）
+>
+> 历史来源：2.4.0 之前的条目是按提交标题与当时分析归纳，不是 distill 自 `# Decisions` 块；2.4.1 起的新决策才由提交块蒸馏（见 `docs/rounds/v2.4.1-peer-review.md` 的 S-2）。
 
 ## Active
 
@@ -37,3 +39,11 @@
 - **Tradeoffs**: 同一秒内两次分享会重名，交给系统处理。
 - **Watch out**: 默认名只是初始值，用户可改；不要把它当成「不可编辑」。
 - **Source**: a9f5d4c、3d1d605
+
+### D5: `saveTarget` 在没有扩展名时补 MIME 的规范扩展名
+
+- **What**: `FileNameUtils.saveTarget(displayName, mime, canonicalExt)` 只在 `extensionKey(ext)` 为空时补规范扩展名，其它情况原样返回。
+- **Why**: 保存路径需要「Toast 名字 = Downloads 名字」，而 MediaStore 会按 MIME 自动补后缀；把补后缀提前到保存前，两条路径（MediaStore/SAF）才一致。
+- **Tradeoffs**: 不猜未知 MIME 的扩展名；有扩展名时不介入扩展名/MIME 冲突（仍由 `chooseSaveMime` 处理）。
+- **Watch out**: 调用方要同时使用返回的 `(name, mime)`；只改 `name` 不改 MIME 会重新触发系统补后缀。
+- **Source**: bcce41c

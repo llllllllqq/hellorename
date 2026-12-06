@@ -3,6 +3,8 @@
 > 静态现状快照，不是决策历史。设计理由见 `.agents/decisions/build/docgen.md`。
 >
 > Verified: 2026-12-05（全量映射：读 `app/build.gradle.kts` 的 `androidComponents`/`GenerateReadmeHtmlTask`、`tools/md2html.py`、`AboutActivity` 消费点、`qa_check.py` assets 断言与 CI run 47522179436 日志；本地实跑 `md2html.py`；核验 14 条断言，全部 confirmed）
+>
+> Maintained: 2026-12-06（定点刷新：表格判定共用、scheme 白名单、`\|`/URL 括号、占位符自检改残留检查）
 
 ## 职责
 
@@ -40,7 +42,9 @@
 - 产物绝不提交：`assets/readme.html`、`assets/readme.md` 只在 `app/build/` 下生成，手改会被下次构建覆盖。
 - 自检是结构计数不是内容完整性：整行空表格行（渲染时被跳过）会让行数对不上而构建失败；不支持的 Markdown 语法会静默降级。改文档后可在本地跑 `python3 tools/md2html.py …` 验证（不需要 Gradle）。
 - `--notices`/`--privacy` 在脚本里是可选参数，但 Gradle 任务与 `qa_check.py`（`id="privacy"`）都依赖它；删掉要等 CI 才炸。
-- 7 个模板占位符必须与 `AboutActivity.themed()` 的替换 key 一一对应；缺占位符会构建失败，key 改错则页面能显示但配色退回默认。
+- 7 个模板占位符必须与 `AboutActivity.themed()` 的替换 key 一一对应：自检方式是在脚本里模拟 themed() 替换后检查页面无 `{{...}}` 残留（不是检查 TEMPLATE 自己）。
+- 表格判定（`_is_table_start`/`_is_table_row`/`_split_row`）同时供渲染与结构计数使用：支持无前导竖线、`\|` 转义、代码围栏内不误判；疑似表格但列数不一致会构建失败。
+- `_link` 只放行 `http/https/mailto/tel`、页内锚点与仓库相对路径；其它 scheme（`javascript:`/`data:`）记录文件/行后构建失败，且不写入产物。
 - 远程图片/徽章被有意丢弃（零网络），不要加回图片。
 
 ## 已知问题 / 技术债

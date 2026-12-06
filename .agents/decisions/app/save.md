@@ -2,7 +2,9 @@
 
 > 当前共识快照，不是原始记录。演进用 `git log --grep="MODULE: app/save"` 查。
 >
-> Last distilled: 2026-12-06（HEAD = 279d525）
+> Last distilled: 2026-12-06（HEAD = fe09b70）
+>
+> 历史来源：2.4.0 之前的条目是按提交标题与当时分析归纳，不是 distill 自 `# Decisions` 块；2.4.1 起的新决策才由提交块蒸馏（见 `docs/rounds/v2.4.1-peer-review.md` 的 S-2）。
 
 ## Active
 
@@ -61,3 +63,11 @@
 - **Tradeoffs**: 若未来要做「记住上次保存目录」，需要重新评估授权方式，而不是悄悄恢复 persistable 标志。
 - **Watch out**: 保存循环里 `createDocument`/`openOutputStream` 必须在同一 Activity 结果回调的授权窗口内完成；不要因为「怕失败」加回 persistable 标志。
 - **Source**: 279d525
+
+### D8: 保存前统一补规范扩展名，Toast / DISPLAY_NAME / MIME 三者一致
+
+- **What**: `FileNameUtils.saveTarget(displayName, mime, canonicalExt)` 在「名字完全没有扩展名」时补 MIME 的规范扩展名；MediaStore 与 SAF 都用它，SAF 额外把最终标题记进 `savePendingName`（随 Bundle 恢复）供 Toast 使用。
+- **Why**: MediaStore 会按 MIME 给无扩展名的 `DISPLAY_NAME` 补后缀（`README`+`text/plain` → `README.txt`），旧实现 Toast 报补之前的名字；SAF 路径也各说各话。
+- **Tradeoffs**: 无扩展名文件会显式补 `.txt` 等后缀（与系统行为一致，只是名字提前确定）；MIME 表没登记的扩展名不猜。
+- **Watch out**: 有扩展名时仍走 `chooseSaveMime`，不要用 `saveTarget` 覆盖扩展名冲突逻辑。
+- **Source**: bcce41c

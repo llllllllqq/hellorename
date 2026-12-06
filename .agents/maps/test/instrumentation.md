@@ -4,7 +4,7 @@
 >
 > Verified: 2026-12-05（全量映射：通读 `app/src/androidTest/` 3 个测试类、`app/src/debug/` 的 provider 与 debug manifest、`emulator_ui_check.sh` 调用方式，并对照 AOSP `ContentProvider` 的权限检查；独立核验 12 条断言，全部 confirmed）
 >
-> Maintained: 2026-12-06（定点刷新：`AboutPageTest` 新增来源行链接用例，总数 23 → 24）
+> Maintained: 2026-12-06（定点刷新：AboutPageTest 24 条、debug provider 的 documentId 改用 FilePathGuard）
 
 ## 职责
 
@@ -17,6 +17,7 @@
 - `AboutPageTest`：问号在垃圾桶左侧、点击进入 `AboutActivity`；断言 `assets/readme.html` 含 MIT/Apache/`third-party`/`privacy` 锚点、无 `<img>`/`<script>`，`readme.md` 存在；关于页 56dp 与版本行；来源行恰好一个 `ClickableSpan`（文字就是仓库地址）、装了 `LinkMovementMethod`、`onClick` 不崩。
 - `ThemeUiTest`：切浅/深色后断言 `supportActionBar == null`、标题唯一、56dp、纯色黑白；API 35+ 走 edge-to-edge（根 `paddingTop` = `toolbar.top`），低版本断言 `toolbar.top == 0` 与状态栏色。
 - `waitForResumed`：`ActivityLifecycleMonitorRegistry.getActivitiesInStage(Stage.RESUMED)` 必须在 `runOnMainSync` 里调、轮询 5 秒按类型找——`ActivityScenario` 不提供“等另一个 Activity”。
+- `FilePathGuard`（在 `app/src/main`，只被 debug provider 用）：documentId 结构与 canonical path 双校验，越界按文档不存在；JVM 用例归 `test/jvm`。
 - `TestFolderProvider`：debug-only `DocumentsProvider`，authority `${applicationId}.testfolder`、`exported=true`、`MANAGE_DOCUMENTS`；在 `cacheDir` 造 `share-root/a.txt`、`sub/b.txt`。
 
 ## 数据流 / 生命周期

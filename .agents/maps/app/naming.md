@@ -3,6 +3,8 @@
 > 静态现状快照，不是决策历史。设计理由见 `.agents/decisions/app/naming.md`。
 >
 > Verified: 2026-12-05（全量映射：通读 `FileNameUtils`、`MainActivity` 的命名调用点（多文件/文本/复制/改名/扩展名锁/MIME）与 `FileNameUtilsTest`；核验 12 条断言）
+>
+> Maintained: 2026-12-06（定点刷新：新增 `saveTarget` 补规范扩展名）
 
 ## 职责
 
@@ -11,6 +13,7 @@
 ## 入口与关键类型
 
 - `Parts` + `split`：按最后一个点拆，扩展名含前导点；点开头文件（`.nomedia`）无扩展名，`a.tar.gz` 扩展名 `.gz`；`stripExt` 供「解锁后再锁定」往返。
+- `saveTarget(displayName, mime, canonicalExt)`：只在完全没有扩展名时补 MIME 的规范扩展名，返回 `(name, mime)`；有扩展名时原样返回（扩展名/MIME 冲突仍归 `app/save` 的 `chooseSaveMime`）。
 - 常量：`MAX_EXT_LENGTH` 12、`MAX_NAME_LENGTH` 150（字符软上限）、`MAX_NAME_BYTES` 240（防 `ENAMETOOLONG`，留系统后缀余量）、`MIN_BASE_*` 下限、`DEFAULT_BASE`、`TOAST_NAME_MAX_CHARS` 32。
 - `sanitizeBase`：非法字符/C0/C1/孤立代理项→`_`，bidi 删除，去首尾空白与结尾点；`sanitizeExt`：非法字符删除、规范前导点、≤12 code point、不会只剩点。
 - `buildFinalName(rawBase, rawExt, fallbackBase)`：基础名依次回退 `fallbackBase`、`"file"`，扩展名完整保留，先按 code point 再按 UTF-8 字节截断。

@@ -4,7 +4,7 @@
 >
 > Verified: 2026-12-05（全量映射：通读 `build.yml`、`changelog_notes.py`、`qa.yml` 的签名/版本处理、`app/build.gradle.kts` 的版本默认值与签名接线、CHANGELOG 顶部结构；独立核验 12 条断言，全部 confirmed）
 >
-> Maintained: 2026-12-06（定点刷新：发布前单测/Lint 门禁、tag→main 校验、空指纹失败；versionCode floor 27 → 29）
+> Maintained: 2026-12-06（定点刷新：tag→main、单测/Lint/常量门禁、build-tools 断言、versionCode 单调推导，floor 29 → 30）
 
 ## 职责
 
@@ -12,10 +12,10 @@
 
 ## 入口与关键类型
 
-- `build.yml`：`push tags ['v*']` + `workflow_dispatch`，`contents: write`。job `emulator-verify`（复用 `emulator-ui.yml`）与 `release`（`needs`）。`release` 的 checkout 用 `fetch-depth: 0`，之后依次跑 `Verify tag is on main`（tag 必须是 `origin/main` 的祖先）、`tools/agents_check.py`（知识层结构自检，归 `knowledge-loop`）、`Unit tests`/`Android Lint`/`Lint gate`（QA 同一套，`ci/qa`），全绿才继续。
+- `build.yml`：`push tags ['v*']` + `workflow_dispatch`，`contents: write`，`concurrency: release-<ref>`（不取消进行中的发布）。job `emulator-verify`（复用 `emulator-ui.yml`）与 `release`（`needs`）。`release` 的 checkout 用 `fetch-depth: 0`，之后依次跑 `Verify tag is on main`、`agents_check.py`、`facts_check.py`、`Unit tests`/`Android Lint`/`Lint gate`、`Require Android build-tools`（aapt2/apksigner 必须可执行，M-8），全绿才继续。
 - `Require signing secrets`：四项 Secrets（keystore / store password / key alias / key password）任一为空即失败。
 - `Decode signing keystore`：base64 → `$RUNNER_TEMP/release.jks`，`keytool` 取首个 `SHA256:` 去冒号转小写，输出 `cert`/`file`；还依赖 `SIGNING_STORE_PASSWORD`、`SIGNING_KEY_ALIAS`。管道 `set -euo pipefail`，解析不出指纹直接 `exit 1`（空指纹会让证书一致性检查静默跳过）。
-- `Resolve version`：tag 时 `versionName` = tag 去 `v`，否则 `0.0.1-dev.<run>`；`versionCode` = run number，`< 29` 抬到 29；注释记录历史 tag→run 映射与「v2.4.2 必须能覆盖安装 v2.4.1（28）」。
+- `Resolve version`：tag 时 `versionName` = tag 去 `v`，否则 `0.0.1-dev.<run>`；`versionCode` 由 `tools/version_code.py` 取 `max(run number, floor 30, 上一 Release 正文 versionCode + 1)`；注释记录历史 tag→run 映射。Publish 会把 `versionCode: N` 写回 Release 正文供下一次推导。
 - `Build release APK`：`assembleRelease -PversionName -PversionCode`，签名四件套走环境变量。
 - `Collect APK`：`dist/hellorename-<ver>.apk` + `SHA256SUMS.txt`。
 - `QA check APK`：`tools/qa_check.py`（归 `ci/qa`），带 `--expect-version-name`、`--expect-cert-sha256`。
@@ -24,7 +24,7 @@
 
 ## 数据流 / 生命周期
 
-tag 推送 → checkout（完整历史）→ tag→main 校验 → 知识层结构自检 → JDK/Gradle → 单测/Lint 门禁 → 校验 Secrets → 算证书指纹 → 解析 name/code → 构建 → 收集 + 校验和 → `qa_check` → 上传 artifact → 若 tag 是 `refs/tags/v*` 则抽 notes 并创建/覆盖 Release。`release` 在 `emulator-verify` 绿后才开始；dispatch 无 tag，构建 + 体检后停。
+tag 推送 → checkout（完整历史）→ tag→main 校验 → 结构/常量自检 → JDK/Gradle → 单测/Lint 门禁 → build-tools 断言 → 校验 Secrets → 算证书指纹 → 解析 name/code（单调 versionCode）→ 构建 → 收集 + 校验和 → `qa_check --require-tools` → 上传 artifact（retention 7 天）→ 若 tag 是 `refs/tags/v*` 则抽 notes、补 `versionCode:` 行并创建/覆盖 Release。`release` 在 `emulator-verify` 绿后才开始；dispatch 无 tag，构建 + 体检后停。
 
 ## 依赖（入向 / 出向）
 
@@ -52,7 +52,8 @@ tag 推送 → checkout（完整历史）→ tag→main 校验 → 知识层结�
 ## 已知问题 / 技术债
 
 - notes 失败被静默吞掉（`|| true` + 空正文回退），发版说明质量无门禁。
-- 版本号「三处一致」纯靠人工；步骤与校验清单见 `docs/release.md`。
+- 版本号「三处一致」仍要人工一起改，但 `facts_check.py` 会拦漂移；versionCode 已由上一 Release 推导，不再依赖人工抬 floor。
+- Notes 抽取失败仍被 `|| true` 静默吞掉（未在本轮 P0–P2 范围内）。
 - README 已说明「tag 构建缺 Secrets 直接失败、QA 无 Secrets 退回 debug 签名」；本 workflow 与 Gradle 的 debug 回退行为一致（Gradle 在无签名配置时回退 debug，Release job 在缺 keystore 时提前失败）。
 - `workflow_dispatch` 的 `0.0.1-dev.<run>` 预演不覆盖发布路径（Publish 跳过）。
 

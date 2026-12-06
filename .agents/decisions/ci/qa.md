@@ -2,7 +2,9 @@
 
 > 当前共识快照，不是原始记录。演进用 `git log --grep="MODULE: ci/qa"` 查。
 >
-> Last distilled: 2026-12-06（HEAD = a061049）
+> Last distilled: 2026-12-06（HEAD = fe09b70）
+>
+> 历史来源：2.4.0 之前的条目是按提交标题与当时分析归纳，不是 distill 自 `# Decisions` 块；2.4.1 起的新决策才由提交块蒸馏（见 `docs/rounds/v2.4.1-peer-review.md` 的 S-2）。
 
 ## Active
 
@@ -45,3 +47,11 @@
 - **Tradeoffs**: 口令 / alias 配置错误会直接挡住发布，需要修环境而不是绕过。
 - **Watch out**: QA 的「无 Secrets」分支（fork PR）仍保留 `--allow-debug-cert`，不要把发布侧的要求混进那条分支。
 - **Source**: a061049
+
+### D6: 把「可机械校验的知识层/计数/常量」全接进 QA，并按事件隔离 Secrets
+
+- **What**: `agents_check.py` 硬化（0 模块 FAIL、`.agents/modules.expected` 集合比对、`Last distilled` sha 必须是 HEAD 祖先、decisions 也查行号、`--max-bytes` 不可自调、`Verified` 过期 warning）；新增 `count_check.py`（JVM/instrumentation 条数与文档复述）与 `facts_check.py`（关键常量/版本号唯一来源）接入 QA；`qa_check --require-tools`；PR 事件跳过 keystore 解码并把签名相关 env 置空，一律 `--allow-debug-cert`。
+- **Why**: 旧 QA「跑了测试但不核对条数」「知识层解析失败会 PASS 0」「同仓 PR 代码可读到生产 keystore」，这些都是门禁/隔离层面的可绕过点。
+- **Tradeoffs**: QA 需要完整 git 历史（fetch-depth: 0）并多两个 python 步骤；PR 不再验证生产签名链路。
+- **Watch out**: 测试条数/关键常量改动先同步 `docs/milestones.md`，否则门禁按设计变红。
+- **Source**: dee3f05

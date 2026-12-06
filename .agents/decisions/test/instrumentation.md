@@ -2,7 +2,9 @@
 
 > 当前共识快照，不是原始记录。演进用 `git log --grep="MODULE: test/instrumentation"` 查。
 >
-> Last distilled: 2026-12-06（HEAD = 35dda6b）
+> Last distilled: 2026-12-06（HEAD = fe09b70）
+>
+> 历史来源：2.4.0 之前的条目是按提交标题与当时分析归纳，不是 distill 自 `# Decisions` 块；2.4.1 起的新决策才由提交块蒸馏（见 `docs/rounds/v2.4.1-peer-review.md` 的 S-2）。
 
 ## Active
 
@@ -37,3 +39,11 @@
 - **Tradeoffs**: 轮询需要超时与失败信息，否则卡死。
 - **Watch out**: `@Before`/`@After` 里要清理场景，避免上一个用例的 Activity 泄漏到下一个。
 - **Source**: 0fd4f9e
+
+### D5: debug DocumentsProvider 用 `FilePathGuard` 校验 documentId
+
+- **What**: `FilePathGuard.resolveUnderRoot(root, documentId)` 做结构与 canonical path 双校验，`TestFolderProvider.fileFor` 返回 `File?`，越界当文档不存在；guard 放 `app/src/main` 以便 JVM 测试。
+- **Why**: documentId 来自外部 URI，旧实现 `File(root, id.removePrefix("root/"))` 可被 `root/../../databases/x` 逃出 `cacheDir`；debug 变体虽受 `MANAGE_DOCUMENTS` 保护，但不该留这种样板。
+- **Tradeoffs**: 多一个生产类（只被 debug 代码使用）。
+- **Watch out**: 新增 DocumentsProvider 一律走这个 guard，不要再手写 `File(root, relative)`。
+- **Source**: bcce41c

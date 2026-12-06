@@ -3,6 +3,8 @@
 > 静态现状快照，不是决策历史。设计理由见 `.agents/decisions/app/entry.md`。
 >
 > Verified: 2026-12-05（全量映射：通读 `MainActivity` 生命周期/入口解析/恢复三段与 `AndroidManifest.xml`；独立核验 12 条断言，全部 confirmed）
+>
+> Maintained: 2026-12-06（定点刷新：多文件 100 条上限与恢复提示、哈希恢复判定、启动清理只强制一次）
 
 ## 职责
 
@@ -22,7 +24,7 @@
 
 1. 冷启动：`onCreate` → `applyEdgeToEdge` → `restoreSession` 或 `handleShareIntent` → `startCleanup(force=true)`；清理须在恢复之后，否则会删掉刚恢复的会话。
 2. 栈顶复用：`onNewIntent` → `setIntent` → 节流清理（force=false）→ `handleShareIntent`；新分享由 share-io `load*` 换代取消旧任务。
-3. 重建：恢复会话；`copyDone` 但文件/校验值缺失时自动 `startCopy` 重试；复制完成但 `wasSaving` 为真时只提示「保存被中断」，不重放保存。深浅色/语言/字体变化不在 `configChanges` 里，会重建走同一恢复路径。
+3. 重建：恢复会话；缓存里已有完整副本（`CacheStore.hasCompleteCopy`）但缺校验值时只补跑哈希、不重新复制，文件缺失/大小不符才走 `startCopy`；复制完成但 `wasSaving` 为真时只提示「保存被中断」，不重放保存。深浅色/语言/字体变化不在 `configChanges` 里，会重建走同一恢复路径。
 4. 后台/销毁：`onStop`（非重建、非 finish）交 `app/cache` 做 30 分钟宽限；`onStart` 取消宽限、重登记活会话、非首次启动 `maybeRetryCopy`；`onDestroy` 先 `operations.invalidate()` 再 `cancelOperations()`（清半成品），最后 `CacheState.unregister`。
 
 ## 依赖（入向 / 出向）
@@ -42,7 +44,8 @@
 
 ## 不变量与坑
 
-- `onCreate` 的清理必须在恢复之后：顺序颠倒会删掉刚恢复的会话。
+- `onCreate` 的清理必须在恢复之后：顺序颠倒会删掉刚恢复的会话；且只在**本进程第一次** `onCreate` 强制（`CacheState.consumeColdStartForce`），配置变更重建走节流清理。
+- 多文件 URI 列表上限 100（`MultiSelection`）：`loadMulti` 入口、`restoreMulti`、`scanMulti` 三处截断，`multiDropped` 进 Bundle 并在状态栏提示；三个列表与 `multiSaved` 下标必须一起截断。
 - `onNewIntent` 必须 `setIntent`，清理与解析都不能省（只解析不清理会让旧会话占缓存）。
 - 恢复只认 `cacheDir/shared/<会话>/` 下的文件；校验不过就当没恢复，否则拿不到 FileProvider URI。
 - `onDestroy` 先 `operations.invalidate()`：迟到协程只许清自己的半成品，不许更新 UI/写标记/finish。
@@ -55,6 +58,8 @@
 
 - SEND 同时带文件+文本时正文被丢弃（文件数为 0 才走文本兜底）。
 - 超长文本（>100000 字符）不进 Bundle：重建只靠缓存文件，缓存被清只剩「文本已过期」。
+
+- 恢复时「只补哈希、不重新复制」的路径没有 recreate 设备用例（只有 JVM 的 `hasCompleteCopy` 与代码审查）。
 
 ## 待验证
 

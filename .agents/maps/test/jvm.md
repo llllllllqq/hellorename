@@ -3,10 +3,12 @@
 > 静态现状快照，不是决策历史。设计理由见 `.agents/decisions/test/jvm.md`。
 >
 > Verified: 2026-12-05（全量映射：通读 `app/src/test/java/moe/hellorename/` 5 个测试类、`qa.yml` 的 Unit tests 步骤、`app/build.gradle.kts` 的 test 依赖与 `file_paths.xml`；独立核验 10 条断言，全部 confirmed）
+>
+> Maintained: 2026-12-06（定点刷新：新增 MultiSelection/FilePathGuard 等 22 条，90 → 112）
 
 ## 职责
 
-用纯 JVM JUnit 锁住「不碰 Android API 的规则层」：缓存清理规则与磁盘行为、文件名清洗/截断、校验值、流复制、操作代际。共 90 条（CacheCleanerTest 34、FileNameUtilsTest 39、FileDigestUtilsTest 7、StreamCopierTest 7、OperationRegistryTest 3），由 QA 的 `gradle test` 执行。
+用纯 JVM JUnit 锁住「不碰 Android API 的规则层」：缓存清理规则与磁盘行为、文件名清洗/截断、校验值、流复制、操作代际、多文件截断与 documentId 路径校验。共 112 条（CacheCleanerTest 39、FileNameUtilsTest 44、FileDigestUtilsTest 7、FilePathGuardTest 6、MultiSelectionTest 6、StreamCopierTest 7、OperationRegistryTest 3），由 QA 的 `gradle test` 执行；条数由 `tools/count_check.py` 对照 milestones 门禁。
 
 ## 入口与关键类型
 

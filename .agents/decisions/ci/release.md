@@ -2,7 +2,9 @@
 
 > 当前共识快照，不是原始记录。演进用 `git log --grep="MODULE: ci/release"` 查。
 >
-> Last distilled: 2026-12-06（HEAD = a061049）
+> Last distilled: 2026-12-06（HEAD = fe09b70）
+>
+> 历史来源：2.4.0 之前的条目是按提交标题与当时分析归纳，不是 distill 自 `# Decisions` 块；2.4.1 起的新决策才由提交块蒸馏（见 `docs/rounds/v2.4.1-peer-review.md` 的 S-2）。
 
 ## Active
 
@@ -45,3 +47,11 @@
 - **Tradeoffs**: 发布耗时多 1–2 分钟；同一套测试命令在 QA 与 Release 两处重复，需要同步维护。
 - **Watch out**: 改测试 / Lint 命令要两处一起改；tag 必须从已验证的 main 打（AGENTS §5）。
 - **Source**: a061049
+
+### D6: versionCode 从上一 Release 推导单调值，发布前补工具断言与常量门禁
+
+- **What**: `Resolve version` 用 `gh release view` 读最新 Release 正文的 `versionCode: N`，交给 `tools/version_code.py` 取 `max(run, floor, previous+1)`；Publish 把该行写回正文（重跑旧 tag 缺行时只补这一行）；构建前断言 build-tools/aapt2/apksigner 存在，并跑 `facts_check.py`。
+- **Why**: `GITHUB_RUN_NUMBER` 会因 workflow 改名/重跑旧 tag 回退，旧 floor 只能人工维护；缺工具时体检降级会让发布包跳过零权限/签名检查。
+- **Tradeoffs**: Release 正文多一行；重跑旧 tag 会得到更大的 versionCode（覆盖旧资产）。
+- **Watch out**: 首次没有该行的历史 Release 只能靠 floor；改 floor/默认值/CHANGELOG 三处要一致（facts_check 会拦）。
+- **Source**: dee3f05

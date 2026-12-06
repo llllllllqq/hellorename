@@ -3,6 +3,8 @@
 > 静态现状快照，不是决策历史。设计理由见 `.agents/decisions/ci/emulator.md`。
 >
 > Verified: 2026-12-05（全量映射：通读 `emulator-ui.yml`、`emulator_ui_check.sh`、`qa.yml`/`build.yml` 的调用点与 `app/src/androidTest/` 三个测试类；独立核验 11 条断言，全部 confirmed）
+>
+> Maintained: 2026-12-06（定点刷新：job 级 concurrency、instrumentation 计数门禁、Action 钉 SHA）
 
 ## 职责
 
@@ -11,6 +13,7 @@
 ## 入口与关键类型
 
 - `emulator-ui.yml`：只有 `on: workflow_call`，没有 push/PR/dispatch；job `emulator` 限时 30 分钟。步骤：checkout → JDK 17 → setup-gradle 9.6.0 → udev 放开 `/dev/kvm` → `gradle --version` → `reactivecircus/android-emulator-runner@v2`（API 36、x86_64、关动画、`-no-window`）执行脚本 → 上传证据。
+- 测试跑完后有 `Instrumentation test count gate`（`tools/count_check.py --android`，与实际条数/文档比对）。
 - `emulator_ui_check.sh`（`set -euxo pipefail`）：先 `gradle --no-daemon connectedDebugAndroidTest`；再从 `app/build/outputs/apk/debug/app-debug.apk` 重装 debug 包并 `pm path moe.hellorename` 验活。
 - `capture`：`cmd uimode night no|yes` → force-stop → `am start -W -n moe.hellorename/.MainActivity` → 截图 → `uiautomator dump` → 断言层级含 `package="moe.hellorename"` → 内嵌 Python 按 `resource-id` 以 `:id/helpButton` 结尾的节点取 bounds 中心点击 → 截图 → 断言含 `resource-id="moe.hellorename:id/aboutVersion"` → 返回。失败先落 logcat。
 - 证据：`app/build/reports/ui/` 的截图/UI dump/logcat；workflow 另传测试报告，`if: always()`。

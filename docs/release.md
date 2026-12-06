@@ -21,7 +21,9 @@ gh run list --limit 5                 # 最近一次 QA 必须是 success
 | `.github/workflows/build.yml` | 注释里列出的历史版本、`if [ "$CODE" -lt N ]` 的 floor（覆盖安装的最低 versionCode） |
 | `CHANGELOG.md` | 新增 `## [x.y.z] - YYYY-MM-DD`（把 `Unreleased` 提升成版本段；没有 `Unreleased` 就直接新增） |
 
-`versionName` 由 tag 去掉 `v` 得到；`versionCode` 用 CI run number，且不低于 floor。**tag 打错 = 版本号错**，发布前先 `git log`。
+`versionName` 由 tag 去掉 `v` 得到；`versionCode` 由 `tools/version_code.py` 取 `max(run number, floor, 上一 Release 正文 versionCode + 1)`，发布完成后会写回 Release 正文。**tag 打错 = 版本号错**，发布前先 `git log`。
+
+`tools/facts_check.py` 会在 QA 与 Release 里校验上述三处与 `docs/milestones.md` 的「关键常量」表一致；不一致直接红，别再靠肉眼。
 
 ## 2. 提交、push、等 QA
 

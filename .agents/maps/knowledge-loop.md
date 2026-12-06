@@ -4,7 +4,7 @@
 >
 > Verified: 2026-12-05（全量映射：通读 `AGENTS.md`、`.agents/MODULES.md`、四个 `SKILL.md`、`docs/` 与 `tools/agents_check.py`；核验 12 条断言）
 >
-> Maintained: 2026-12-05（定点刷新：结构自检覆盖两个 workflow、标题/顺序/HEAD 校验）
+> Maintained: 2026-12-06（定点刷新：期望模块清单、蒸馏基线 git 校验、过期 warning、测试计数/关键常量门禁）
 
 ## 职责
 
@@ -18,7 +18,8 @@
 - `.agents/decisions/<id>.md`：`Active` 决策列表（`D1…` 稳定编号、`What/Why/Tradeoffs/Watch out/Source`）+ `Last distilled` 行；可选，不是每个模块都有。
 - `.agents/skills/<name>/SKILL.md`：`commit-context`、`map-module`、`distill-module`、`fable-mind`；YAML frontmatter（`name` 与目录同名 + `description`），DSH 会扫描 `.agents/skills/` 并出现在技能目录里（本仓库已实测）。
 - `docs/milestones.md`：跨变更参考（测试计数、门禁、flaky、取证条件、发布事实）；`docs/rounds/` 冻结历史。
-- `tools/agents_check.py`：结构自检（索引一致性、七段标题与顺序、`Verified`/`Last distilled(HEAD)` 行、体积预算、禁止行号引用；见下）。
+- `tools/agents_check.py`：结构自检（索引一致性、七段标题与顺序、`Verified`/`Last distilled(HEAD)` 行、体积预算、禁止行号引用），并校验：注册表解析非空、ID 集合与 `.agents/modules.expected` 一致、`Last distilled` 的 sha 真实存在且是 HEAD 祖先（需完整历史）、`Verified` 超过 180 天 warning。
+- `tools/count_check.py` / `tools/facts_check.py`：测试条数、关键常量与版本号的一致性门禁（分别归 `ci/qa` 与 `docs` 的资产）。
 
 ## 数据流 / 生命周期
 
@@ -26,7 +27,7 @@
 2. **任务结束**：行为变化导致地图失效 → `map-module` 定点/全量刷新；非琐碎改动 → `commit-context` 写 `MODULE:` 决策块；被替换的决策加 `SUPERSEDES`；未修问题进地图的「技术债/待验证」。
 3. **定期**：`distill-module` 用 `git log --all --grep="MODULE: <id>"` 把提交里的决策压成 `decisions/<id>.md`，`Last distilled` 记录 HEAD。
 4. **结构变更**（新增/拆分模块）：先写地图并验证 → 再登记 `MODULES.md` → 同步 `decisions`/交叉引用 → 跑自检 → QA。
-5. **CI**：`.github/workflows/qa.yml`（Lint 门禁后）与 `.github/workflows/build.yml`（checkout 后）都跑 `python3 tools/agents_check.py`，失败即对应 workflow 红。
+5. **CI**：`.github/workflows/qa.yml`（Lint 门禁后）与 `.github/workflows/build.yml`（checkout 后）都跑 `python3 tools/agents_check.py`；QA 还跑 count/facts 门禁。checkout 必须 `fetch-depth: 0`（蒸馏基线校验需要完整历史），失败即对应 workflow 红。
 
 ## 依赖（入向 / 出向）
 
@@ -55,7 +56,7 @@
 
 - `agents_check.py` 只检查「结构、体积、标题、行号引用、索引一致性」，**不核对地图断言是否与代码一致**——那需要 `map-module` 的研究/核验流程。
 - `decisions/` 已覆盖全部 17 个模块（与 `maps/` 一一对应）；但 2.4.0 之前没有决策块约定，早期 17 份决策是一次性手写、`Source` 指向的旧提交里没有 `# Decisions`，无法按蒸馏流程复核。
-- 地图的 `Verified` 日期靠人/agent 自觉维护，checker 只验证格式，不验证「是否真的核验过」。
+- 地图的 `Verified` 日期靠人/agent 自觉维护，checker 只验证格式与 180 天新鲜度，不验证「是否真的核验过」。
 
 ## 待验证
 

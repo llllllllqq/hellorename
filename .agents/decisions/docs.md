@@ -2,7 +2,9 @@
 
 > 当前共识快照，不是原始记录。演进用 `git log --grep="MODULE: docs"` 查。
 >
-> Last distilled: 2026-12-05（HEAD = 9f70044）
+> Last distilled: 2026-12-06（HEAD = fe09b70）
+>
+> 历史来源：2.4.0 之前的条目是按提交标题与当时分析归纳，不是 distill 自 `# Decisions` 块；2.4.1 起的新决策才由提交块蒸馏（见 `docs/rounds/v2.4.1-peer-review.md` 的 S-2）。
 
 ## Active
 
@@ -37,3 +39,11 @@
 - **Tradeoffs**: 两处同步，改测试要同时改。
 - **Watch out**: 计数以 CI 报告实际条数为准；不一致时先查是不是有测试被跳过。
 - **Source**: 9f70044
+
+### D5: 关键常量与版本号收敛到 `docs/milestones.md` 的一张表，`facts_check.py` 对照代码
+
+- **What**: 「关键常量（唯一来源）」表维护 TTL、2GB 上限、240B、56dp、versionName/versionCode；`tools/facts_check.py` 解析代码常量与 `app/build.gradle.kts`/`build.yml`/CHANGELOG，并抽查 README/PRIVACY/地图的复述；QA 与 Release 都跑。
+- **Why**: 同一事实写在 3–8 个文件里且没有一致性门禁（M-4/M-5），改代码后文档静默漂移；外部评审也指出「三处一致」当时已被违反。
+- **Tradeoffs**: 表里仍是人工维护，但漂移会在 CI 立刻暴露；文档复述抽查依赖固定写法（匹配不到会报错）。
+- **Watch out**: 改版本号仍要三处一起改；新增关键常量请同时加表行与代码提取规则。
+- **Source**: dee3f05

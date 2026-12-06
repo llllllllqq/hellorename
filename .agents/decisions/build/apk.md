@@ -2,7 +2,9 @@
 
 > 当前共识快照，不是原始记录。演进用 `git log --grep="MODULE: build/apk"` 查。
 >
-> Last distilled: 2026-12-05（HEAD = 9f70044）
+> Last distilled: 2026-12-06（HEAD = fe09b70）
+>
+> 历史来源：2.4.0 之前的条目是按提交标题与当时分析归纳，不是 distill 自 `# Decisions` 块；2.4.1 起的新决策才由提交块蒸馏（见 `docs/rounds/v2.4.1-peer-review.md` 的 S-2）。
 
 ## Active
 
@@ -45,3 +47,11 @@
 - **Tradeoffs**: 本地构建需要先装 Gradle；IDE 同步依赖本机 Gradle。
 - **Watch out**: 文档/示例命令不要再写 `./gradlew`；改 Gradle 版本要同步 workflow 与 README。
 - **Source**: 6cfbc54
+
+### D6: 缺 release 签名时保留 debug 回退，但构建日志必须显眼告警
+
+- **What**: `app/build.gradle.kts` 在四件套不全时 `logger.warn` 列出缺项；`signingConfig` 的回退行为不变。
+- **Why**: 本地/异常路径上很容易把 debug 签名包误当正式包（空指纹还会让体检的证书一致性静默跳过），至少要在构建日志里看得见。
+- **Tradeoffs**: 所有无签名构建都会多一条 warning。
+- **Watch out**: 发布链路依赖四项 Secrets 缺失即失败，不要用这条 warning 替代发布门禁。
+- **Source**: bcce41c

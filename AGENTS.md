@@ -22,6 +22,8 @@
   技能不可用就**明确报告「地图已过期」**，不要假装没事。
 - 非琐碎改动用 `.agents/skills/commit-context/SKILL.md` 提交；决策块必须填
   `MODULE / WHY / ALTERNATIVES / CHOSEN / TRADEOFFS / RISKS`，替换旧决策时加 `SUPERSEDES`。
+- 决策文件缺失或明显过期时用 `.agents/skills/distill-module/SKILL.md` 从 `MODULE:` 决策块蒸馏；
+  大改或连续返工前先读 `.agents/skills/fable-mind/SKILL.md` 的开工仪式与失败模式清单。
 - 没修的问题/技术债写进对应地图的「已知问题 / 技术债」或「待验证」，修好就移除；值得长期记住的坑写进「不变量与坑」。
 - 跨变更的参考信息（测试计数、门禁、已知 flaky、取证条件、发布产物摘要）放 `docs/milestones.md`。
 - 改完跑 `python3 tools/agents_check.py` 做结构自检（QA 与发布 workflow 也会跑；坏掉的索引/超限地图会直接失败）。
@@ -60,7 +62,7 @@
 - 不提交 APK、`*.jks`、`keystore.properties`、`local.properties`、`.verify/` 里的分析产物；`.android-user/`、`.tooling/`、`.verify/` 已在 ignore 列表，别改。
 - 不 force push、不重写已发布的 tag、不动 `main` 历史。
 - 用户说「只分析 / 先别改」时：只读代码、查文档，给结论和取证命令，不动代码不提交。
-- 测试计数：JVM **90** 条、API 36 instrumentation **24** 条。增删测试后同步 README 与 CHANGELOG，并更新 `docs/milestones.md`。
+- 测试计数：JVM **112** 条、API 36 instrumentation **24** 条（`tools/count_check.py` 在 CI 里对照 `docs/milestones.md` 校验）。增删测试后同步 README 与 CHANGELOG，并更新 `docs/milestones.md`。
 
 ## 5. 多机维护与发版
 

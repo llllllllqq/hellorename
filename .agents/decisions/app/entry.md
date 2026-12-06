@@ -2,7 +2,9 @@
 
 > 当前共识快照，不是原始记录。演进用 `git log --grep="MODULE: app/entry"` 查。
 >
-> Last distilled: 2026-12-05（HEAD = 9f70044）
+> Last distilled: 2026-12-06（HEAD = fe09b70）
+>
+> 历史来源：2.4.0 之前的条目是按提交标题与当时分析归纳，不是 distill 自 `# Decisions` 块；2.4.1 起的新决策才由提交块蒸馏（见 `docs/rounds/v2.4.1-peer-review.md` 的 S-2）。
 
 ## Active
 
@@ -37,3 +39,11 @@
 - **Tradeoffs**: 只能从顶栏进入，没有 deep link。
 - **Watch out**: `qa_check.py` 会断言「不导出 + 无 intent-filter」，别顺手加上。
 - **Source**: 155db9c
+
+### D5: 多文件分享的 URI 条数硬上限 100
+
+- **What**: `MultiSelection.MAX_MULTI_URIS = 100`；`loadMulti` 入口、`restoreMulti` 恢复、`scanMulti` 扫描三处截断；`multiDropped` 进 Bundle，状态栏提示「只处理前 100 / 共 N 个」。
+- **Why**: `ACTION_SEND_MULTIPLE` 的列表由发送方控制，旧实现原样写进 `Bundle` 并对每个 URI 做多次 Binder 查询，几千个 URI 会撞 `TransactionTooLargeException` 或长时间占住活会话。
+- **Tradeoffs**: 超过 100 个的分享只保存前 100 个（有明确提示，不静默丢弃）。
+- **Watch out**: 三处截断必须用同一个常量；三个列表与 `multiSaved` 下标要一起截断，否则恢复后下标错位。
+- **Source**: bcce41c

@@ -4,7 +4,7 @@
 >
 > Verified: 2026-12-05（全量映射：通读 `MainActivity` 的加载/复制/校验值段、`StreamCopier.kt`、`file_paths.xml` 与 Manifest 的 FileProvider；独立核验 12 条断言，全部 confirmed）
 >
-> Maintained: 2026-12-06（定点刷新：复制上限改走 `CacheCleaner.copyLimit`，已知大小也封顶）
+> Maintained: 2026-12-06（定点刷新：Provider 等待上限、快路径复用同一 PFD、哈希恢复只补算、复制上限走 `copyLimit`）
 
 ## 职责
 
@@ -46,7 +46,9 @@
 ## 不变量与坑
 
 - 复制目标只能是 `cacheDir/shared/<会话>/` 的直接子文件：`file_paths.xml` 只暴露这一层，放别处 `getUriForFile` 抛异常。
-- 快路径只在 `statSize>0` 时用，且必须 `total == statSize`；失败要先关 PFD 再重开流（有的 Provider 只允许开一次）。
+- 快路径只在 `statSize>0` 时用，且必须 `total == statSize`；失败后**不关 PFD**，用 `channel.position(0)` 在同一 fd 上从头流复制（只允许打开一次的 Provider 才不会丢源；`FileInputStream(pfd.fileDescriptor)` 不能提前 close）。
+- 元数据读取、目录识别、打开源 PFD/流的调用都套 `withProviderTimeout`（独立 IO 协程 + 等待上限 + 迟到资源关闭）；`loadingMeta` 必须在 finally 复位，否则活会话永不释放。
+- 复制成功后的哈希是 `hashCopiedFile`：首次计算与 `restoreSession` 的补算共用同一段逻辑，恢复时不再丢完整副本。
 - 报 0/未知大小的流不能当空文件成功，必须读到 EOF；复制上限统一由 `CacheCleaner.copyLimit` 给出（已知大小按发送方声明值封顶，未知大小 `min(2GB, 可写空间-预留)`），写前再用 `statSize` 拦一次。
 - 进度回调在 IO 线程：改 UI 必须 `runOnUiThread` 且先过 `isStale`；两个 finished 代际混用会覆盖完成态。
 - `_incoming` 扩展名必须先 `sanitizeExt`（`originalExt` 来自对方 DISPLAY_NAME，可能含 `/ \ :`）。
@@ -57,6 +59,8 @@
 
 - 文本落盘（`writeTextCache`）没有空间预检，磁盘满时只有通用失败提示。
 - 哈希回读对每个文件全量读盘，大文件额外耗时（README 已列）。
+
+- 卡死 Provider 的超时复位、只允许打开一次 Provider 的 PFD 复用都没有设备级用例；10 秒上限对慢 Provider 是否足够未取证。
 
 ## 待验证
 

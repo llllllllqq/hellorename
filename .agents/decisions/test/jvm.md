@@ -2,7 +2,9 @@
 
 > 当前共识快照，不是原始记录。演进用 `git log --grep="MODULE: test/jvm"` 查。
 >
-> Last distilled: 2026-12-06（HEAD = 279d525）
+> Last distilled: 2026-12-06（HEAD = fe09b70）
+>
+> 历史来源：2.4.0 之前的条目是按提交标题与当时分析归纳，不是 distill 自 `# Decisions` 块；2.4.1 起的新决策才由提交块蒸馏（见 `docs/rounds/v2.4.1-peer-review.md` 的 S-2）。
 
 ## Active
 
@@ -37,3 +39,11 @@
 - **Tradeoffs**: 每次增删测试多一步文档同步。
 - **Watch out**: 不要为了保持数字去合并测试；以实际条数为准同步文档。
 - **Source**: 254ea49
+
+### D5: 新增多文件/路径/MIME 边界用例，计数推进到 112
+
+- **What**: 新增 `MultiSelectionTest`（6）、`FilePathGuardTest`（6），`CacheCleanerTest` +5、`FileNameUtilsTest` +5；`MultiSelection`/`FilePathGuard` 放在 `app/src/main` 以便 JVM 测试可见（前者归 `app/entry`，后者只被 debug provider 用）。
+- **Why**: 这些是安全/边界逻辑（多文件截断、documentId 越界、保存名补后缀、启动清理标记），必须由单测钉住，不能只靠代码审查。
+- **Tradeoffs**: 生产包多两个类（极小）；JVM 计数 90 → 112，要同步所有写计数的文档（已由 count_check 门禁兜住）。
+- **Watch out**: 计数已加入 CI 门禁（count_check 读 `docs/milestones.md`），增删测试必须同步。
+- **Source**: bcce41c

@@ -2,7 +2,9 @@
 
 > 当前共识快照，不是原始记录。演进用 `git log --grep="MODULE: knowledge-loop"` 查。
 >
-> Last distilled: 2026-12-05（HEAD = 9f70044）
+> Last distilled: 2026-12-06（HEAD = fe09b70）
+>
+> 历史来源：2.4.0 之前的条目是按提交标题与当时分析归纳，不是 distill 自 `# Decisions` 块；2.4.1 起的新决策才由提交块蒸馏（见 `docs/rounds/v2.4.1-peer-review.md` 的 S-2）。
 
 ## Active
 
@@ -45,3 +47,11 @@
 - **Tradeoffs**: 归档文件里的链接/位置可能失效，属于预期。
 - **Watch out**: 不要把 rounds 当成当前设计依据；现状看 `.agents/maps/`。
 - **Source**: 9f70044
+
+### D6: 结构自检从「查格式」升级为「查得到、查得全、查得动」
+
+- **What**: `.agents/modules.expected` 期望清单 + 注册表 0 条即 FAIL + 整模块删除可发现；`Last distilled` 的 sha 用 git 校验存在且是 HEAD 祖先（浅克隆给出明确 FAIL）；`Verified` 超过 180 天 warning；`--max-bytes` 不可自调；required docs 覆盖构建输入。
+- **Why**: 旧 checker 在「注册表格式漂移」与「整模块删除」两种常见改动下 exit 0 空转，蒸馏基线也从不校验，导致知识层自身可信度无法证明。
+- **Tradeoffs**: CI 必须 `fetch-depth: 0`；增删模块要同步期望清单。
+- **Watch out**: 本地 tarball/浅克隆跑 checker 会 FAIL（提示已写清），不要据此判断仓库坏了。
+- **Source**: dee3f05
