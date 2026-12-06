@@ -3,6 +3,8 @@
 > 静态现状快照，不是决策历史。设计理由见 `.agents/decisions/app/ui.md`。
 >
 > Verified: 2026-12-05（全量映射：通读 `res/`、两个布局、Manifest theme、两 Activity 的 inset/Toolbar 与 `ThemeUiTest`/`AboutPageTest`；核验 14 条断言）
+>
+> Maintained: 2026-12-06（定点刷新：`activity_about.xml` 的来源行去掉 `textIsSelectable`，链接改由 `app/about` 的 `showSourceLine` 注入）
 
 ## 职责
 
@@ -12,7 +14,7 @@
 
 - 主题 `Theme.Hellorename`：父 `Theme.Material3.DayNight.NoActionBar`，把主要 Material 颜色属性与 `android:colorBackground`/`windowBackground`/`statusBarColor`/`windowLightStatusBar` 映射到自定义颜色与 `is_light_theme`，不为深色另建主题。
 - 颜色 `values`/`values-night` 成对（白底黑字 / 黑底白字），`brand_*` 也走黑白，`status_error` 深浅不同，`ic_launcher_background` 只在 `values`；两套 `bools.xml` 只有 `is_light_theme`；`dimens.xml` 只有 `top_bar_height = 56dp`（刻意不用 `?attr/actionBarSize`）。
-- 布局：`activity_main.xml`（顶栏、帮助/清空缓存两个 48dp 触摸区、输入与操作区、进度、校验值区、警示语，外层 `ScrollView`）、`activity_about.xml`（56dp `Toolbar` + 版本行 + 来源行 + `readmeContainer`）。
+- 布局：`activity_main.xml`（顶栏、帮助/清空缓存两个 48dp 触摸区、输入与操作区、进度、校验值区、警示语，外层 `ScrollView`）、`activity_about.xml`（56dp `Toolbar` + 版本行 + 来源行 + `readmeContainer`；来源行不是可选中文本，链接由 `AboutActivity.showSourceLine` 注入）。
 - 文案：`values/strings.xml`（英文默认）与 `values-zh/strings.xml`，93 个 `string`/`plurals`，key 一一对应；中文 `plurals` 只有 `other`。
 - 图标：`ic_help`/`ic_delete`（24dp vector，用 `app:tint="?attr/colorOnSurface"`）；启动图标 `mipmap-anydpi-v26/ic_launcher`（前景+单色+背景色）与 API 24/25 的 `mipmap/ic_launcher` `layer-list` 退化版。
 

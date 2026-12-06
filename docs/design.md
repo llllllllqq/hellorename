@@ -42,7 +42,7 @@ app/src/main/              # 产品代码（Kotlin，viewBinding，无 Compose�
   res/                     # 布局/主题/文案（默认英文，中文在 values-zh）
   assets/                  # 不提交；构建时生成 readme.html / readme.md
 app/src/test/              # JVM 单测（88 条）
-app/src/androidTest/       # 仪器测试（23 条，发布前模拟器门禁）
+app/src/androidTest/       # 仪器测试（24 条，发布前模拟器门禁）
 app/src/debug/             # 仅测试用的 DocumentsProvider + debug manifest
 tools/                     # md2html / qa_check / lint_summary / changelog_notes / agents_check
 .github/workflows/         # qa.yml（日常）/ emulator-ui.yml（模拟器）/ build.yml（发布）
@@ -72,7 +72,7 @@ tools/                     # md2html / qa_check / lint_summary / changelog_notes
 1. Gradle 任务 `generateReadmeHtml`（`build/docgen`）在构建时调用 `tools/md2html.py`；
 2. 纯标准库 Markdown → HTML，注入页内锚点（MIT / 第三方许可 / 隐私），并做自检（标题/代码块/表格行数、不得出现 `<img>`/`<script>`）；
 3. 产物 `assets/readme.html` + `assets/readme.md` 打进 APK，**绝不提交、不要手改**；改上面四个 Markdown 就会自动重转；
-4. `AboutActivity` 用系统 WebView 加载本地 HTML（JS、`file:`/`content:` 访问、DOM storage 全关），主题色在运行时注入；README 里的远程链接交给系统浏览器。
+4. `AboutActivity` 用系统 WebView 加载本地 HTML（JS、`file:`/`content:` 访问、DOM storage 全关），主题色在运行时注入；README 里的远程链接交给系统浏览器。页面顶部的仓库地址在运行期由 `Linkify` 从 `about_source` 文案识别、换成可点链接，点击同样交给系统浏览器（不联网、不加权限）。
 
 所以「关于」页展示的永远是**构建时那个提交**的文档，离线、可点、与版本同源。改 README 会同时改变 App 内的关于页。
 

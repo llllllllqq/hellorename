@@ -2,7 +2,7 @@
 
 > 当前共识快照，不是原始记录。演进用 `git log --grep="MODULE: app/about"` 查。
 >
-> Last distilled: 2026-12-05（HEAD = 9f70044）
+> Last distilled: 2026-12-06（HEAD = 35dda6b）
 
 ## Active
 
@@ -37,3 +37,11 @@
 - **Tradeoffs**: 多一个 API 分支。
 - **Watch out**: `qa_check.py` / instrumentation 用 `aboutVersion` 断言版本号，别改 resource-id。
 - **Source**: 155db9c、1651348
+
+### D5: 来源行里的仓库地址做成可点链接，点击同样交给系统浏览器
+
+- **What**: `about_source` 文案里的 `github.com/llllllllqq/hellorename` 运行期用 `Linkify.WEB_URLS` 识别，换成自定义 `ClickableSpan`（`http`→`https`、点击走 `openExternally`，失败有 Toast）并给 `aboutSource` 装 `LinkMovementMethod`。地址仍只在两个 locale 的 strings 里维护。
+- **Why**: 关于页是用户找仓库/反馈的入口，纯文本地址要手动抄写；复用 README 外链同一条「交给系统浏览器」的路径，既不破坏零网络，也不用为一条链接引入依赖或改字符串格式。
+- **Tradeoffs**: 该行不再是可选中文本（`textIsSelectable` 会和链接点击抢触摸）；链接目标由展示文案派生，改文案里的域名会同时改掉链接，两份 locale 都要改。
+- **Watch out**: 别再给 `aboutSource` 加 `android:textIsSelectable`；布局注释里写了原因。Linkify 匹配不到地址时退化为纯文本（不崩），但链接就没了。
+- **Source**: 35dda6b

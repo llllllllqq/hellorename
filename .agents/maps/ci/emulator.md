@@ -17,14 +17,14 @@
 
 ## 数据流 / 生命周期
 
-`qa.yml` 与 `build.yml` 各有一个 `emulator-verify` job 复用本 workflow；`build.yml` 的 `release` 用 `needs` 依赖它。顺序：起 AVD → 跑 23 条 instrumentation（源码归 `test/instrumentation`）→ 测试结束应用被卸 → 重装 → 浅色取证 → 深色取证 → 失败即整条 workflow 失败、Release 不再构建。
+`qa.yml` 与 `build.yml` 各有一个 `emulator-verify` job 复用本 workflow；`build.yml` 的 `release` 用 `needs` 依赖它。顺序：起 AVD → 跑 24 条 instrumentation（源码归 `test/instrumentation`）→ 测试结束应用被卸 → 重装 → 浅色取证 → 深色取证 → 失败即整条 workflow 失败、Release 不再构建。
 
 ## 依赖（入向 / 出向）
 
 ### 入向
 
 - `ci/qa` 与 `ci/release`：两个调用方，后者以 `needs` 挡住发布。
-- `test/instrumentation`：23 条用例、`AndroidJUnitRunner`、debug APK 包名。
+- `test/instrumentation`：24 条用例、`AndroidJUnitRunner`、debug APK 包名。
 - `app/ui`：56dp 顶栏、深浅色、`helpButton`/`aboutVersion` 的 id 是断言对象。
 - `build/apk`：debug variant 的 applicationId 是 `moe.hellorename`，不带 `.debug`（后缀只在 QA 的 release 构建里由 `-PapplicationIdSuffix` 注入）。
 

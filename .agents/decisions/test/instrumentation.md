@@ -2,13 +2,13 @@
 
 > 当前共识快照，不是原始记录。演进用 `git log --grep="MODULE: test/instrumentation"` 查。
 >
-> Last distilled: 2026-12-05（HEAD = 9f70044）
+> Last distilled: 2026-12-06（HEAD = 35dda6b）
 
 ## Active
 
 ### D1: 用 instrumentation 覆盖 JVM 测不到的真实运行时行为
 
-- **What**: 三个测试类共 23 条：`MainActivityFlowTest`（分享→复制→改名→recreate 恢复、MAIN 重进、异常 EXTRA_STREAM、`Parcelable[]`、多文件、文本、未知兜底、文件夹转文本等）、`AboutPageTest`（入口/返回、资产内容、顶栏与版本行）、`ThemeUiTest`（56dp 单标题、深浅色）。
+- **What**: 三个测试类共 24 条：`MainActivityFlowTest`（分享→复制→改名→recreate 恢复、MAIN 重进、异常 EXTRA_STREAM、`Parcelable[]`、多文件、文本、未知兜底、文件夹转文本等）、`AboutPageTest`（入口/返回、资产内容、顶栏与版本行、来源行链接）、`ThemeUiTest`（56dp 单标题、深浅色）。
 - **Why**: Activity 生命周期、`singleTop` 复用、Inspe 恢复、真实 intent 解析只有设备上才成立；这些正是历史 bug（H1–H12）的集中地。
 - **Tradeoffs**: 只能跑在模拟器/真机（CI 的 API 36 AVD），比 JVM 单测慢且偶发 flake。
 - **Watch out**: 断言里硬编码了英文默认文案与测试源内容哈希；改文案/测试数据会直接红，需同步断言。

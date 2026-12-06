@@ -7,7 +7,7 @@
 | 套件 | 数量 | 位置 | 跑在哪 |
 | --- | --- | --- | --- |
 | JVM 单元测试 | **88** | `app/src/test/java/moe/hellorename/` | QA（`gradle test`） |
-| API 36 instrumentation | **23** | `app/src/androidTest/java/moe/hellorename/` | emulator-ui（`connectedDebugAndroidTest`） |
+| API 36 instrumentation | **24** | `app/src/androidTest/java/moe/hellorename/` | emulator-ui（`connectedDebugAndroidTest`） |
 
 增删测试后必须同步：README「构建」一节、CHANGELOG 对应版本、本表。计数以 CI 报告里的实际条数为准——数不对说明有测试被跳过或没被收集。
 

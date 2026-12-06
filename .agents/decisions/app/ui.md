@@ -2,7 +2,7 @@
 
 > 当前共识快照，不是原始记录。演进用 `git log --grep="MODULE: app/ui"` 查。
 >
-> Last distilled: 2026-12-05（HEAD = 9f70044）
+> Last distilled: 2026-12-06（HEAD = 35dda6b）
 
 ## Active
 
@@ -37,3 +37,11 @@
 - **Tradeoffs**: 顶栏右侧空间有限，再加按钮要重新考虑布局。
 - **Watch out**: 按钮顺序（问号在垃圾桶左侧）和 48dp 点击区被 instrumentation 断言；文案进 `strings.xml`/`values-zh`。
 - **Source**: 1d28ff9、155db9c
+
+### D5: 关于页来源行不做可选中文本，改用 LinkMovementMethod 承接链接点击
+
+- **What**: `activity_about.xml` 的 `aboutSource` 去掉 `android:textIsSelectable`；链接 span 与 `LinkMovementMethod` 由 `app/about` 的 `showSourceLine()` 在运行期注入。
+- **Why**: 可选中文本会让 TextView 用 `ArrowKeyMovementMethod` 处理触摸，来源行里的仓库地址链接收不到点击。
+- **Tradeoffs**: 来源行不能长按复制；链接化之后复制地址的需求可以由浏览器地址栏承担。
+- **Watch out**: 布局注释里写明了原因，别再给 `aboutSource` 加回 `textIsSelectable`，否则链接静默失效（无测试红）。
+- **Source**: 35dda6b
