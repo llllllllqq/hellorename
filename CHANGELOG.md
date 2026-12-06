@@ -2,6 +2,25 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)；每个 `v*` tag 会由 GitHub Actions 自动构建并发布 APK。
 
+## [2.4.3] - 2026-12-06
+
+把外部评审剩余的 P1/P2 全部修完：CI 与知识层门禁变得可验证、发布版本号单调可控、多文件/Provider 边界加固、md2html 与文档对齐。
+
+### Fixed
+- **CI 与工具链**：发布/QA 补上可机械校验的门禁——`agents_check.py` 改成「注册表解析 0 条即失败、模块 ID 与 `.agents/modules.expected` 集合比对、`Last distilled` 的 sha 必须是 HEAD 祖先、decisions 也禁止行号引用、`Verified` 超 180 天 warning、`--max-bytes` 不可自调」；新增 `tools/count_check.py`（测试条数）与 `tools/facts_check.py`（TTL/2GB/240B/56dp/版本号唯一来源）；`qa_check.py` 加 `--require-tools`；lint 门禁未知 severity 按 Error；三个 workflow 加 `concurrency`/`timeout-minutes`/artifact `retention-days`，外链 Action 钉到 commit SHA 并加 Dependabot；PR 不再注入签名 Secrets，`pull_request` 一律 debug 证书。
+- **发布版本号**：`versionCode` 不再只看 run number，改由 `tools/version_code.py` 取 `max(run number, floor, 上一 Release 正文 versionCode + 1)`，发布后把 `versionCode:` 写回 Release 正文；缺 build-tools 时发布直接失败。
+- **产品代码**：多文件分享上限 100（入口/恢复/扫描三处截断 + 状态提示）；Provider 元数据/打开源文件加 10 秒等待上限（`withProviderTimeout`，迟到资源回收，`loadingMeta` 必复位）；快路径失败复用同一个 PFD（不再二次 open 丢源）；哈希阶段配置变更只补算校验值、不再丢弃完整副本重抄；无扩展名保存按 MIME 规范扩展名补齐（Toast/DISPLAY_NAME 一致）；IO 线程不再 `getString`；冷启动强制清理每进程只一次；debug DocumentsProvider 的 documentId 走 canonical path 校验。
+- **md2html**：表格判定渲染与自检共用（支持无前导竖线、`\|` 转义、代码围栏不误判）；非白名单 scheme（`javascript:`/`data:`）与列数不一致的疑似表格直接构建失败；占位符自检改为「模拟主题替换后查残留」。
+
+### Changed
+- **知识层**：地图/决策按本轮改动刷新；`docs/backlog.md` 的 P0/P1/P2 全部关闭并写入提交 hash；历史决策文件标注「2.4.0 前为手写归纳、非蒸馏」。
+- **文档**：README 补多文件上限/10 秒超时/无扩展名保存说明与新门禁；`docs/design.md`/`docs/milestones.md`/`docs/release.md` 同步；PRIVACY 补 30 分钟宽限。
+- **版本号**：`versionName` 2.4.3，`versionCode` 最低 30（覆盖 v2.4.2 的 29）。
+
+### Testing
+- JVM **90 → 112** 条：新增 `MultiSelectionTest` 6、`FilePathGuardTest` 6，`CacheCleanerTest` +5、`FileNameUtilsTest` +5；API 36 instrumentation 仍 **24** 条。
+- 新增 CI 门禁：JVM/instrumentation 条数（`count_check.py`）、关键常量与版本号（`facts_check.py`）、知识层蒸馏基线（`agents_check.py`）；`md2html.py` 现有 README 输出与改前逐字节一致，另用 fixtures 验证新行为。
+
 ## [2.4.2] - 2026-12-06
 
 按外部评审报告的 P0 清单修的一版：保存成功不再被误删、发布链路补测试门禁、零权限与证书门禁补漏、多文件不再申请永久目录授权。

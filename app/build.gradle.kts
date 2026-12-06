@@ -57,8 +57,8 @@ if (!hasReleaseSigning) {
 
 // 版本号 / applicationId 可由 CI 覆盖：
 //   -PversionName=1.2.3 -PversionCode=42 [-PapplicationIdSuffix=.debug]
-val appVersionName = (project.findProperty("versionName") as String?)?.takeIf { it.isNotBlank() } ?: "2.4.2"
-val appVersionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 29
+val appVersionName = (project.findProperty("versionName") as String?)?.takeIf { it.isNotBlank() } ?: "2.4.3"
+val appVersionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 30
 val appIdSuffix = (project.findProperty("applicationIdSuffix") as String?)?.takeIf { it.isNotBlank() } ?: ""
 
 android {
