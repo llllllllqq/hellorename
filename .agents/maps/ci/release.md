@@ -4,7 +4,7 @@
 >
 > Verified: 2026-12-05（全量映射：通读 `build.yml`、`changelog_notes.py`、`qa.yml` 的签名/版本处理、`app/build.gradle.kts` 的版本默认值与签名接线、CHANGELOG 顶部结构；独立核验 12 条断言，全部 confirmed）
 >
-> Maintained: 2026-12-05（定点刷新：签名 Secrets 全查、tag 构建也跑结构自检）
+> Maintained: 2026-12-06（定点刷新：versionCode floor 20 → 27，历史映射补 v2.4.0/26）
 
 ## 职责
 
@@ -15,7 +15,7 @@
 - `build.yml`：`push tags ['v*']` + `workflow_dispatch`，`contents: write`。job `emulator-verify`（复用 `emulator-ui.yml`）与 `release`（`needs`）。`release` 的 checkout 之后先跑 `tools/agents_check.py`（知识层结构自检，归 `knowledge-loop`）。
 - `Require signing secrets`：四项 Secrets（keystore / store password / key alias / key password）任一为空即失败。
 - `Decode signing keystore`：base64 → `$RUNNER_TEMP/release.jks`，`keytool` 取首个 `SHA256:` 去冒号转小写，输出 `cert`/`file`；还依赖 `SIGNING_STORE_PASSWORD`、`SIGNING_KEY_ALIAS`。
-- `Resolve version`：tag 时 `versionName` = tag 去 `v`，否则 `0.0.1-dev.<run>`；`versionCode` = run number，`< 20` 抬到 20；注释记录历史 tag→run 映射与「v2.4.0 必须能覆盖安装」。
+- `Resolve version`：tag 时 `versionName` = tag 去 `v`，否则 `0.0.1-dev.<run>`；`versionCode` = run number，`< 27` 抬到 27；注释记录历史 tag→run 映射与「v2.4.1 必须能覆盖安装 v2.4.0（26）」。
 - `Build release APK`：`assembleRelease -PversionName -PversionCode`，签名四件套走环境变量。
 - `Collect APK`：`dist/hellorename-<ver>.apk` + `SHA256SUMS.txt`。
 - `QA check APK`：`tools/qa_check.py`（归 `ci/qa`），带 `--expect-version-name`、`--expect-cert-sha256`。

@@ -2,6 +2,18 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)；每个 `v*` tag 会由 GitHub Actions 自动构建并发布 APK。
 
+## [2.4.1] - 2026-12-06
+
+关于页顶部的仓库地址变成可点链接：点一下用系统浏览器打开仓库首页。除这一处外行为不变。
+
+### Changed
+- **关于页的仓库地址可点**：`about_source` 里的 `github.com/llllllllqq/hellorename` 现在是链接（主题色 + 下划线），点击交给系统浏览器打开仓库首页；打不开时和 README 外链一样弹 Toast。地址仍只在两个 locale 的 strings 里维护，运行期用 `Linkify` 从文案识别后换成自定义 `ClickableSpan`（`http` 统一升级为 `https`），所以换语言不用改第二处。
+- **来源行不再是可选中文本**：装 `LinkMovementMethod` 才能让点击落到链接上（`textIsSelectable` 会和链接抢触摸），需要复制地址时请从 README 或浏览器地址栏取。
+- **版本号**：`versionName` 2.4.1，`versionCode` 最低 27（覆盖 v2.4.0 的 26）。
+
+### Testing
+- 新增 1 条 API 36 instrumentation 用例：来源行恰好一个 `ClickableSpan`、文字正好是仓库地址、`LinkMovementMethod` 已安装、`onClick` 不崩；门禁共 **24 条**；JVM 仍 88 条。
+
 ## [2.4.0] - 2026-12-03
 
 标题栏右侧多了一个问号：打开「关于 / 帮助」页。README 与许可证在构建时打包，跟安装包同源，不联网。
