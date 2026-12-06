@@ -4,7 +4,7 @@
 >
 > Verified: 2026-12-05（全量映射：通读根目录 7 份文档、`docs/` 的 `design.md`/`milestones.md`/`tooling.md`/`release.md`/`rounds/` 索引、`tools/agents_check.py`、`tools/md2html.py`/`changelog_notes.py` 与 `qa.yml`/`build.yml` 的消费点；独立核验 12 条断言，全部 confirmed）
 >
-> Maintained: 2026-12-06（定点刷新：v2.4.2 评审 P0 修复、计数 90/24、`docs/backlog.md` 状态）
+> Maintained: 2026-12-06（定点刷新：v2.4.2 发布事实、计数 90/24、`docs/backlog.md` 状态）
 
 ## 职责
 
@@ -13,7 +13,7 @@
 ## 入口与关键类型
 
 - 根目录：`README.md`（产品说明与仓库结构索引；关于页正文与测试计数来源）、`CHANGELOG.md`（版本段 `## [x.y.z] - 日期` + `### Added/Changed/Fixed/Testing`，无 `Unreleased`）、`CONTRIBUTING.md`（两层规则与知识层入口）、`SECURITY.md`（报告入口与安全边界）、`PRIVACY.md`、`THIRD_PARTY_NOTICES.md`、`LICENSE`（后四份是构建输入）。
-- `docs/`：`design.md`（架构/分层/关于页管线/构建发布链路）、`milestones.md`（计数 90/24、CI 门禁、v2.4.1/v2.4.0 发布事实、flaky/取证）、`tooling.md`（不本地跑 Gradle、缓存、`android docs`、自检命令）、`release.md`（版本号三处、tag、产物校验、notes 规则）、`rounds/`（冻结历史，含 2026-12-06 评审原文）；`backlog.md` 是用户明确要求「先记录、之后再处理」的外部评审吸收清单（未排期，处理完把行改完成态）。
+- `docs/`：`design.md`（架构/分层/关于页管线/构建发布链路）、`milestones.md`（计数 90/24、CI 门禁、v2.4.2/v2.4.1/v2.4.0 发布事实、flaky/取证）、`tooling.md`（不本地跑 Gradle、缓存、`android docs`、自检命令）、`release.md`（版本号三处、tag、产物校验、notes 规则）、`rounds/`（冻结历史，含 2026-12-06 评审原文）；`backlog.md` 是用户明确要求「先记录、之后再处理」的外部评审吸收清单（未排期，处理完把行改完成态）。
 - 消费方：`build/docgen` 的 `generateReadmeHtml` 生成 `assets/readme.html`/`readme.md`；`ci/qa` 的 `qa_check.py` 断言 html、`agents_check.py` 检查知识层；`ci/release` 的 `changelog_notes.py` 按 tag 抽 notes；`app/about` 渲染产物。
 
 ## 数据流 / 生命周期

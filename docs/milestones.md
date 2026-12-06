@@ -21,6 +21,16 @@ CI 固定环境：JDK 17、Gradle 9.6.0（`gradle/actions/setup-gradle` 安装�
 
 ## 已验证的发布事实
 
+### v2.4.2（2026-12-06）
+
+- Release：https://github.com/llllllllqq/hellorename/releases/tag/v2.4.2（APK 5,975,607 B + `SHA256SUMS.txt` 88 B）
+- tag `v2.4.2` = `6a47579`；Release workflow run `47592695304`：tag→main 校验、单测 90、`lintRelease` + Lint 门禁、结构自检、模拟器 24 条、4 个签名 Secrets、APK 体检全部通过（新增的发布前门禁首次在正式发布路径生效）
+- `versionName 2.4.2`、`versionCode **29**`（run number，floor 29）；`minSdk 24`、`targetSdk 36`；唯一权限 `moe.hellorename.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`；`AboutActivity exported=false`
+- APK SHA-256 `41f4a77b9bc39de12966ca31c381115362ed9d63746e3cb3f49ae58fd5ca9cf5`（下载后 `sha256sum -c`、aapt2 badging、apksigner 均通过）；证书仍是 `3682cce6d8fbf859b9b0a90ef8818acc747c82bb5f9d97418a4e6749cb6ccaca`
+- `assets/readme.html` 45,954 B、`assets/readme.md` 23,353 B
+- dex 里能查到本次修复的符号（`copyLimit`、`mark delivered threw after save`），且不再引用 `takePersistableUriPermission`
+- 发布前 QA run `47592352022`：JVM **90** / API 36 instrumentation **24** 全绿（0 失败）
+
 ### v2.4.1（2026-12-06）
 
 - Release：https://github.com/llllllllqq/hellorename/releases/tag/v2.4.1（APK 5,975,103 B + `SHA256SUMS.txt` 88 B）
