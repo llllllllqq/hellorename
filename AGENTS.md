@@ -57,6 +57,16 @@
 - 结论区分四类证据：**官方文档事实 / AOSP 框架源码事实 / 真机取证 / 推断**；OEM 行为（MIUI/HyperOS 等）只能标「推断」并给取证命令。
 - `android` CLI、`curl` 落盘、gh 缓存等环境约定见 `docs/tooling.md`。
 
+### CI 等待与取证（省 token）
+
+- **等待用一次长等待，不轮询**：用 `gh run watch <run-id> --exit-status --compact` 一次等到底；
+  未完成时放到后台，用一次长超时等待收结果（本运行时为 `job_output(wait=true)`）。
+  禁止按分钟反复 `sleep N; gh run view/list`（例如 `sleep 55; gh run view`）。
+- **失败只看失败附近**：先定位失败的 job/step，再只取该 step 失败处的日志片段；
+  整份日志先落盘 `.verify/` 再用 grep/分段读取，不把整份日志塞进上下文。
+- **终态后批量取证**：CI 到达终态后，用**一条**命令一次取齐 jobs、测试统计、Release 与
+  APK 证据（sha256/大小/versionCode 等），不要一项一项来回查。
+
 ## 4. 提交、历史与边界
 
 - 不提交 APK、`*.jks`、`keystore.properties`、`local.properties`、`.verify/` 里的分析产物；`.android-user/`、`.tooling/`、`.verify/` 已在 ignore 列表，别改。

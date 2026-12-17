@@ -8,9 +8,15 @@
 
 ```bash
 gh run list --limit 5
-gh run watch <run-id> --exit-status
-gh run view <run-id> --log | grep -E "构建版本|versionCode|PASS|FAIL"
+gh run watch <run-id> --exit-status --compact    # 一次阻塞到底；DSH 可后台运行，用长超时 job_output(wait=true) 收结果
+# 失败时先看 job/step 摘要，再只取失败 step 的日志落盘，grep/read 失败附近片段；不要把整份日志读进上下文
+gh run view <run-id> --json jobs --jq '.jobs[] | {name, conclusion}'
+gh run view <run-id> --log-failed > .verify/run-<id>-failed.log
+grep -n -C 5 -E "FAIL|error" .verify/run-<id>-failed.log
 ```
+
+CI 到终态后用一条命令批量取 jobs、测试统计、Release 和 APK 证据（sha256/大小/versionCode），不要逐项往返；
+等待期间不要按分钟 `sleep N; gh run view/list` 轮询（见 `AGENTS.md` 第 3 节）。
 
 `gh` 若遇到 `~/.cache` 只读，给单条命令加缓存目录（逐条内联，不要 `export`）：
 
