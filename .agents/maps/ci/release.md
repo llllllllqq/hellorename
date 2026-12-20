@@ -4,7 +4,7 @@
 >
 > Verified: 2026-12-05（全量映射：通读 `build.yml`、`changelog_notes.py`、`qa.yml` 的签名/版本处理、`app/build.gradle.kts` 的版本默认值与签名接线、CHANGELOG 顶部结构；独立核验 12 条断言，全部 confirmed）
 >
-> Maintained: 2026-12-06（定点刷新：tag→main、单测/Lint/常量门禁、build-tools 断言、versionCode 单调推导，floor 29 → 30）
+> Maintained: 2026-12-20（定点刷新：v2.4.3 重发验证 previous+1，记录正文 versionCode 行不覆盖的坑）
 
 ## 职责
 
@@ -48,6 +48,7 @@ tag 推送 → checkout（完整历史）→ tag→main 校验 → 结构/常量
 - Secrets 四件套必须齐全：`Require` 在构建前统一校验，缺任何一个都会明确报错。
 - 证书指纹由 keystore 现算并与 `qa_check` 对比；换密钥要先改预期（README 里的 SHA-256 也要同步）。
 - Release 已存在时 `upload --clobber` 只换资产，不更新 notes/标题。
+- 重跑同一 tag 会按 previous+1 抬高 versionCode，但 Publish 只在正文缺 `versionCode:` 行时补写，已有行不更新；2026-12-20 重发 v2.4.3 时出现 APK versionCode=31、正文仍为 30，已人工把正文改到 31。
 
 ## 已知问题 / 技术债
 
@@ -61,5 +62,5 @@ tag 推送 → checkout（完整历史）→ tag→main 校验 → 结构/常量
 
 - 最近 tag 的真实 run、证书指纹与 Release 资产未拉取，只按 workflow 文件判断。
 - `keytool` 在 JDK 17 下输出格式（取首个 `SHA256:` 行）在 v2.4.2/v2.4.3 发布里已验证。
-- versionCode 单调推导的「上一 Release + 1」路径要到下一次发布（v2.4.4）才会真正走到；v2.4.3 是首次运行且 previous=0 走了 floor 兜底。
+- versionCode 单调推导的「上一 Release + 1」路径已在 v2.4.3 重发验证（previous=30 → 31）；下一次正式版发布仍以届时 Release 正文为准。
 - release APK 的包名/权限/签名等体检细节归 `ci/qa` 地图，本图只记调用契约。

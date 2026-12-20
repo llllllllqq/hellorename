@@ -38,7 +38,7 @@ CI 固定环境：JDK 17、Gradle 9.6.0（`gradle/actions/setup-gradle` 安装�
 
 ## 已验证的发布事实
 
-### v2.4.3（2026-12-06）
+### v2.4.3（2026-12-06，2026-12-20 重发）
 
 - Release：https://github.com/llllllllqq/hellorename/releases/tag/v2.4.3（APK 5,987,735 B + `SHA256SUMS.txt` 88 B）
 - tag `v2.4.3` = `c267541`；Release workflow run `47596158666`：tag→main、结构自检、常量门禁、单测 112、Lint 门禁、build-tools 断言、模拟器 24 条、`qa_check --require-tools` 全部通过（本轮新增门禁首次在正式发布路径生效）
@@ -47,6 +47,7 @@ CI 固定环境：JDK 17、Gradle 9.6.0（`gradle/actions/setup-gradle` 安装�
 - APK SHA-256 `d3a702fa083699c9a22c556bdad7366a788052e95c63ca5ff92a5ab0964c8be0`（`sha256sum -c`、aapt2 badging、apksigner 均通过）；证书仍是 `3682cce6d8fbf859b9b0a90ef8818acc747c82bb5f9d97418a4e6749cb6ccaca`
 - `assets/readme.html` 47,082 B、`assets/readme.md` 24,263 B；dex 里能查到本轮新增符号（`MultiSelection`、`withProviderTimeout`、`saveTarget`、`consumeColdStartForce`、`FilePathGuard`、`hashCopiedFile`）
 - QA run `47595782206`：JVM **112** / API 36 instrumentation **24** 全绿（0 失败），count/facts 门禁均通过
+- 2026-12-20 重发：重跑原 Release workflow（run `47596158666` attempt 2，tag 仍指向 `c267541`）；`versionName` 保持 2.4.3，`versionCode` 按单调规则由 30 变成 **31**（previous=30 → +1）。APK 5,987,735 B 覆盖上传、`SHA256SUMS.txt` 同步更新；新 APK SHA-256 `34c926c697b0a6ac8da927a83a4bf2eb885d437b89548ad7862574db8816c702`，下载后 `sha256sum -c` 通过，`qa_check --require-tools` 46 PASS / 0 FAIL，v2/v3 签名与发布密钥证书一致均通过；Release 正文的 `versionCode` 已同步为 31
 
 ### v2.4.2（2026-12-06）
 
