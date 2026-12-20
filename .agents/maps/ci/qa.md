@@ -4,7 +4,7 @@
 >
 > Verified: 2026-12-05（全量映射：读 qa.yml、qa_check.py、lint_summary.py，对照 emulator-ui.yml/build.yml/app build，核验 CI run 47522179436 日志；15 条断言 confirmed）
 >
-> Maintained: 2026-12-06（定点刷新：agents_check 硬化、count/facts 门禁、--require-tools、PR 不注入签名 Secrets）
+> Maintained: 2026-12-20（定点刷新：PR 的 debug 签名路径也开 v2/v3）
 
 ## 职责
 
@@ -30,7 +30,7 @@ main push / PR / 手动触发时跑 JVM 单测、Lint（脚本门禁）、构建
 
 1. 触发后 `qa` 与 `emulator-verify` 并行，QA 总状态两项都要绿。
 2. `qa` 顺序：`gradle test` → `count_check.py`（JVM 条数）→ `gradle lintRelease` → `lint_summary.py` → `agents_check.py` → `facts_check.py` → 可选解码 keystore → `gradle assembleRelease -PversionName=0.0.1-dev.${run} -PversionCode=${run} -PapplicationIdSuffix=.debug` → `qa_check.py --expect-package moe.hellorename.debug --expect-version-name … --require-tools`（+ `--expect-cert-sha256` 或 `--allow-debug-cert`）→ 上传 qa-report。
-3. 签名：`pull_request` 事件直接跳过解码并把签名相关 env 置空（PR 一律 debug 证书 + `--allow-debug-cert`）；其它事件有 `SIGNING_KEYSTORE_BASE64` 才解码，四项 Secrets 必须齐全，keytool 取证书 SHA-256，解析为空直接失败。
+3. 签名：`pull_request` 事件直接跳过解码并把签名相关 env 置空（PR 一律 debug 证书 + `--allow-debug-cert`，对应 debug signingConfig 也显式开 v2/v3）；其它事件有 `SIGNING_KEYSTORE_BASE64` 才解码，四项 Secrets 必须齐全，keytool 取证书 SHA-256，解析为空直接失败。
 4. 任一 step 非零即 job 红（qa_check 任一 FAIL 退出 1，WARN 不拦）；lint_summary/agents_check/qa_check 都写 `GITHUB_STEP_SUMMARY`。
 
 ## 依赖（入向 / 出向）
