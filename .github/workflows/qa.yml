@@ -25,7 +25,7 @@ jobs:
     steps:
       - name: Checkout
         # SHA 钉死（原 tag v7）：浮动 major tag 可被上游重写，发布链路持有签名 Secrets，
-        # 不能把「用哪版 Action」交给上游分支（L-7）。升级交给 Dependabot。
+        # 不能把「用哪版 Action」交给上游分支（L-7）。升级改为人工按需更新。
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           # 知识层自检会用 git 校验决策文件的 `Last distilled` sha 真实存在且是 HEAD 祖先，

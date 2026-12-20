@@ -23,7 +23,7 @@ jobs:
 
     steps:
       - name: Checkout
-        # SHA 钉死（原 tag v7）；升级由 Dependabot 提 PR（L-7）。
+        # SHA 钉死（原 tag v7）；Action 升级改为人工按需更新（L-7）。
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Set up JDK 17

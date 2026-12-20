@@ -2,6 +2,8 @@
 
 > 状态：**除 L-11 外全部关闭**。P0 随 v2.4.2、P1/P2 随 v2.4.3（tag `c267541`，Release run `47596158666`）修复；L-11 只做了「精确依赖版本 + Dependabot 盯 Action」这一半（lockfile/verification-metadata 需要在 CI 里跑 Gradle 生成，模拟器镜像 revision 也不在 `android-emulator-runner` 的输入面里）。本表保留作为复查清单：以后回归时按行重跑对应门禁/用例。
 >
+> 2026-12-20：按用户要求删除 `.github/dependabot.yml`，关闭常规版本更新 PR；保留 Dependabot alerts 与 Automatic dependency submission 做安全告警。下文 L-7/L-11 里「Dependabot 盯 Action/版本更新」的旧表述以此为准。
+>
 > 来源：[`docs/rounds/v2.4.1-peer-review.md`](rounds/v2.4.1-peer-review.md)（外部同行评审原文，审计基线 `dd17500`，即 v2.4.1 发布前）。本文件是「待办」，不是现状快照；现状看 `.agents/maps/`。
 >
 > 判定口径：`✅` 已抽查代码/配置属实 · `⚠️` 部分属实或前提已变（备注里写清） · `❓` 只有报告描述、我还没逐条复核。行号以评审基线为准，产品代码在 2.4.1 没改，行号大体仍可用；文档/测试计数/版本号已经变了。
