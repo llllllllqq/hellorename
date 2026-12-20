@@ -77,6 +77,14 @@ android {
     }
 
     signingConfigs {
+        // PR 构建不注入发布签名 Secrets，release 会退回 debug 签名；qa_check 仍要求 v2/v3，
+        // 而 AGP 的 debug 签名默认不启用 v3，这里显式打开，避免 PR 的 QA 因签名方案失败。
+        getByName("debug") {
+            enableV1Signing = false
+            enableV2Signing = true
+            enableV3Signing = true
+            enableV4Signing = false
+        }
         if (hasReleaseSigning) {
             create("release") {
                 storeFile = file(sigStoreFile!!)
