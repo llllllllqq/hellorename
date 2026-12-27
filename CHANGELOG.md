@@ -2,6 +2,24 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)；每个 `v*` tag 会由 GitHub Actions 自动构建并发布 APK。
 
+## [2.4.4] - 2026-12-27
+
+适配 Android 17（API 37）的维护版本：`compileSdk`/`targetSdk` 升到 37，`minSdk` 保持 24；产品代码没有功能改动，没有新增权限或网络能力。
+
+### Changed
+- **Android 17**：`compileSdk`/`targetSdk` 从 36 升到 37，`minSdk` 保持 24；逐项核对 targetSdk 37 的变更，未发现需要改业务代码的破坏性项。
+- **API 37 门禁**：模拟器 UI 门禁从 API 36 升到 API 37.0（平台包与镜像包均为 `android-37.0`）；`qa_check.py` 的 targetSdk 期望改为 37。
+- **CI 维护**：`gradle/actions/setup-gradle` 升级到 6.5.0；关闭常规依赖版本更新 PR，保留 Dependabot 安全告警。
+- **文档与知识层**：README/AGENTS/docs 补充 CI 等待、失败日志与批量取证规则；docs、地图与决策同步 Android 17；记录 v2.4.3 重发结果。
+- **版本号**：`versionName` 2.4.4，`versionCode` 最低 **32**（覆盖 v2.4.3 重发的 31）。
+
+### Fixed
+- **PR QA 签名检查**：无 Secrets 的 PR 构建退回 debug signingConfig 时默认不启用 v3，现在显式开启 v2/v3，避免 `qa_check.py` 误红。
+
+### Testing
+- JVM **112** 条、API 37 instrumentation **24** 条；发布前 API 37 QA run `52036542765` 全绿（QA job 50s、模拟器 3m27s）。
+- Release workflow 继续在发布前重跑单测、Lint、知识层/常量自检、模拟器门禁与 APK 体检。
+
 ## [2.4.3] - 2026-12-06
 
 把外部评审剩余的 P1/P2 全部修完：CI 与知识层门禁变得可验证、发布版本号单调可控、多文件/Provider 边界加固、md2html 与文档对齐。

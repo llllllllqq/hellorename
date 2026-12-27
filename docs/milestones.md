@@ -25,8 +25,8 @@
 | 文件名 UTF-8 上限 | 240 B | `FileNameUtils.MAX_NAME_BYTES` |
 | 扩展名长度上限 | 12 字符 | `FileNameUtils.MAX_EXT_LENGTH` |
 | 顶栏高度 | 56dp | `res/values/dimens.xml` |
-| versionName | 2.4.3 | `app/build.gradle.kts` 默认值 |
-| versionCode | 30 | `app/build.gradle.kts` 默认值与 `build.yml` floor |
+| versionName | 2.4.4 | `app/build.gradle.kts` 默认值 |
+| versionCode | 32 | `app/build.gradle.kts` 默认值与 `build.yml` floor |
 
 ## CI 门禁（三道）
 

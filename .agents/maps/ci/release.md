@@ -4,7 +4,7 @@
 >
 > Verified: 2026-12-05（全量映射：通读 `build.yml`、`changelog_notes.py`、`qa.yml` 的签名/版本处理、`app/build.gradle.kts` 的版本默认值与签名接线、CHANGELOG 顶部结构；独立核验 12 条断言，全部 confirmed）
 >
-> Maintained: 2026-12-20（定点刷新：v2.4.3 重发验证 previous+1，记录正文 versionCode 行不覆盖的坑）
+> Maintained: 2026-12-27（定点刷新：v2.4.4 的 versionCode=32、floor 32 与版本号推导说明）
 
 ## 职责
 
@@ -15,7 +15,7 @@
 - `build.yml`：`push tags ['v*']` + `workflow_dispatch`，`contents: write`，`concurrency: release-<ref>`（不取消进行中的发布）。job `emulator-verify`（复用 `emulator-ui.yml`）与 `release`（`needs`）。`release` 的 checkout 用 `fetch-depth: 0`，之后依次跑 `Verify tag is on main`、`agents_check.py`、`facts_check.py`、`Unit tests`/`Android Lint`/`Lint gate`、`Require Android build-tools`（aapt2/apksigner 必须可执行，M-8），全绿才继续。
 - `Require signing secrets`：四项 Secrets（keystore / store password / key alias / key password）任一为空即失败。
 - `Decode signing keystore`：base64 → `$RUNNER_TEMP/release.jks`，`keytool` 取首个 `SHA256:` 去冒号转小写，输出 `cert`/`file`；还依赖 `SIGNING_STORE_PASSWORD`、`SIGNING_KEY_ALIAS`。管道 `set -euo pipefail`，解析不出指纹直接 `exit 1`（空指纹会让证书一致性检查静默跳过）。
-- `Resolve version`：tag 时 `versionName` = tag 去 `v`，否则 `0.0.1-dev.<run>`；`versionCode` 由 `tools/version_code.py` 取 `max(run number, floor 30, 上一 Release 正文 versionCode + 1)`；注释记录历史 tag→run 映射。Publish 会把 `versionCode: N` 写回 Release 正文供下一次推导。
+- `Resolve version`：tag 时 `versionName` = tag 去 `v`，否则 `0.0.1-dev.<run>`；`versionCode` 由 `tools/version_code.py` 取 `max(run number, floor 32, 上一 Release 正文 versionCode + 1)`；注释记录历史 tag→run 映射。Publish 会把 `versionCode: N` 写回 Release 正文供下一次推导。
 - `Build release APK`：`assembleRelease -PversionName -PversionCode`，签名四件套走环境变量。
 - `Collect APK`：`dist/hellorename-<ver>.apk` + `SHA256SUMS.txt`。
 - `QA check APK`：`tools/qa_check.py`（归 `ci/qa`），带 `--expect-version-name`、`--expect-cert-sha256`。
@@ -43,7 +43,7 @@ tag 推送 → checkout（完整历史）→ tag→main 校验 → 结构/常量
 ## 不变量与坑
 
 - **tag 就是 versionName**：tag 打错版本号就错；发布前必须 `HEAD == origin/main`、CI 绿、`git log` 确认。
-- `versionCode` = run number + floor 20；每次发版同步 `app/build.gradle.kts` 默认值、`build.yml` floor/注释、`CHANGELOG.md` 三处。
+- `versionCode` = `max(run number, floor, 上一 Release 正文 versionCode + 1)`；每次发版同步 `app/build.gradle.kts` 默认值、`build.yml` floor/注释、`docs/milestones.md` 常量表与 `CHANGELOG.md`。
 - CHANGELOG 标题不被正则匹配时 notes 退化成「见 CHANGELOG.md」，**不报错**；脚本异常也被 `|| true` 吞。
 - Secrets 四件套必须齐全：`Require` 在构建前统一校验，缺任何一个都会明确报错。
 - 证书指纹由 keystore 现算并与 `qa_check` 对比；换密钥要先改预期（README 里的 SHA-256 也要同步）。

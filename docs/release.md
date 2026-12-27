@@ -57,7 +57,7 @@ $HOME/Android/Sdk/build-tools/36.0.0/apksigner verify --print-certs .verify/vX.Y
 
 期望：
 
-- `versionName` 与 tag 一致（去掉 `v`）；`versionCode` 等于该次发布的 run number（不低于 floor，不是从 tag 推导）；
+- `versionName` 与 tag 一致（去掉 `v`）；`versionCode` 由 `tools/version_code.py` 取 `max(run number, floor, 上一 Release 正文 versionCode + 1)`，不低于 run number/floor 且严格大于上一发布（不保证等于 run number，也不是从 tag 推导）；
 - `targetSdk 37`、`minSdk 24`；
 - 唯一权限 `moe.hellorename.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`；
 - 证书 SHA-256 为发布密钥 `3682cce6d8fbf859b9b0a90ef8818acc747c82bb5f9d97418a4e6749cb6ccaca`（不是 debug 证书）；

@@ -155,11 +155,11 @@ jobs:
               PREVIOUS="$FOUND"
             fi
           fi
-          # 历史发布下限（v2.4.2 = 29，v2.4.3 = 30）。这一行的格式被 tools/facts_check.py
+          # 历史发布下限（v2.4.2 = 29，v2.4.3 = 30/重发 31，v2.4.4 = 32）。这一行的格式被 tools/facts_check.py
           # 解析，改数字时要同步 app/build.gradle.kts 默认值与 docs/milestones.md 的「关键常量」表。
           CODE="${GITHUB_RUN_NUMBER}"
-          if [ "$CODE" -lt 30 ]; then CODE=30; fi
-          CODE="$(python3 tools/version_code.py --run "$GITHUB_RUN_NUMBER" --floor 30 --previous "$PREVIOUS")"
+          if [ "$CODE" -lt 32 ]; then CODE=32; fi
+          CODE="$(python3 tools/version_code.py --run "$GITHUB_RUN_NUMBER" --floor 32 --previous "$PREVIOUS")"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "构建版本: $NAME (versionCode=$CODE, run=$GITHUB_RUN_NUMBER, previous=$PREVIOUS)"

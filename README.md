@@ -70,7 +70,7 @@ HelloRename 就是干这件事的：
 
 最新的 APK 在 [Releases](https://github.com/llllllllqq/hellorename/releases/latest) 页面（release 变体，已用项目自己的密钥签名，可直接安装）。
 
-版本号约定：`versionName` 来自 tag（去掉 `v`），`versionCode` 用 CI 的 run number（单调递增，可直接覆盖安装升级）。
+版本号约定：`versionName` 来自 tag（去掉 `v`），`versionCode` 由 `tools/version_code.py` 取 `max(run number, floor, 上一 Release 正文 versionCode + 1)`（单调递增，可直接覆盖安装升级）。
 
 ## 使用
 
