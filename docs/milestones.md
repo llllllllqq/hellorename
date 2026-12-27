@@ -38,6 +38,16 @@ CI 固定环境：JDK 17、Gradle 9.6.0（`gradle/actions/setup-gradle` 安装�
 
 ## 已验证的发布事实
 
+### v2.4.4（2026-12-27）
+
+- Release：https://github.com/llllllllqq/hellorename/releases/tag/v2.4.4（APK 5,987,807 B + `SHA256SUMS.txt` 88 B；当前 latest）
+- tag `v2.4.4` = `577b891`；Release workflow run `52038859310`（workflow run number 31）：模拟器 job 2m48s、发布 job 2m53s；tag→main、结构自检、常量门禁、单测 112、Lint 门禁、build-tools 断言、模拟器 24 条、`qa_check --require-tools` 全部通过
+- `versionName 2.4.4`、`versionCode **32**`（run number 31；floor 32；上一 Release 正文 versionCode=31；Publish 已写回 `versionCode: 32`）
+- `minSdk 24`、`targetSdk 37`；唯一权限 `moe.hellorename.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`；`AboutActivity exported=false`
+- APK SHA-256 `24ca5f85e44e4187d6cb4b8ed4320043aae38e80e6ac2437d8551a9f9cf1ff89`（`sha256sum -c`、aapt2 badging、apksigner 均通过）；证书仍是 `3682cce6d8fbf859b9b0a90ef8818acc747c82bb5f9d97418a4e6749cb6ccaca`
+- `assets/readme.html` 47,178 B、`assets/readme.md` 24,337 B；`qa_check --require-tools` 46 PASS / 0 FAIL / 0 WARN
+- 发布前 QA run `52038497342`：JVM **112** / API 37 instrumentation **24** 全绿（0 失败）；Release workflow 的模拟器门禁也覆盖 24 条
+
 ### v2.4.3（2026-12-06，2026-12-20 重发）
 
 - Release：https://github.com/llllllllqq/hellorename/releases/tag/v2.4.3（APK 5,987,735 B + `SHA256SUMS.txt` 88 B）
