@@ -51,7 +51,10 @@ jobs:
       - name: Run emulator UI tests
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
-          api-level: 36
+          # API 37 的镜像包名是 system-images;android-37.0;...（仓库里没有 android-37）；
+          # api-level 同时用于平台包 platforms;android-37，因此平台用 37、镜像显式用 37.0。
+          api-level: 37
+          system-image-api-level: '37.0'
           target: default
           arch: x86_64
           disable-animations: true

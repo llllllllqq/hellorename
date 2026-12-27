@@ -63,12 +63,12 @@ val appIdSuffix = (project.findProperty("applicationIdSuffix") as String?)?.take
 
 android {
     namespace = "moe.hellorename"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "moe.hellorename$appIdSuffix"
         minSdk = 24
-        targetSdk = 36
+        targetSdk = 37
         versionCode = appVersionCode
         versionName = appVersionName
 
@@ -165,7 +165,7 @@ kotlin {
 }
 
 dependencies {
-    // core-ktx 1.19.x 的 AAR metadata 要求 compileSdk 37；本项目 compileSdk 固定 36，故用 1.18.0。
+    // core-ktx 1.19+ 的 AAR metadata 要求 compileSdk 37（当前已满足）；依赖升级另行验证。
     implementation("androidx.core:core-ktx:1.18.0")
     implementation("androidx.appcompat:appcompat:1.8.0")
     implementation("androidx.activity:activity-ktx:1.13.0")

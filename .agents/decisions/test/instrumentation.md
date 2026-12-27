@@ -12,7 +12,7 @@
 
 - **What**: 三个测试类共 24 条：`MainActivityFlowTest`（分享→复制→改名→recreate 恢复、MAIN 重进、异常 EXTRA_STREAM、`Parcelable[]`、多文件、文本、未知兜底、文件夹转文本等）、`AboutPageTest`（入口/返回、资产内容、顶栏与版本行、来源行链接）、`ThemeUiTest`（56dp 单标题、深浅色）。
 - **Why**: Activity 生命周期、`singleTop` 复用、Inspe 恢复、真实 intent 解析只有设备上才成立；这些正是历史 bug（H1–H12）的集中地。
-- **Tradeoffs**: 只能跑在模拟器/真机（CI 的 API 36 AVD），比 JVM 单测慢且偶发 flake。
+- **Tradeoffs**: 只能跑在模拟器/真机（CI 的 API 37 AVD），比 JVM 单测慢且偶发 flake。
 - **Watch out**: 断言里硬编码了英文默认文案与测试源内容哈希；改文案/测试数据会直接红，需同步断言。
 - **Source**: f2f61bc、155db9c
 

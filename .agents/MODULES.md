@@ -20,7 +20,7 @@ ID 里的 `/` 映射为子目录（`app/cache` → `.agents/maps/app/cache.md`�
 - `build/docgen` — 构建期文档生成（Markdown 子集、表格/链接 scheme 白名单、结构自检）：`app/build.gradle.kts` 里的 `androidComponents` 接线与 `GenerateReadmeHtmlTask`、`tools/md2html.py`、`app/build/generated/readme/` 产物与 `assets/readme.html`/`assets/readme.md` 约定、输入文档（`README.md`/`LICENSE`/`THIRD_PARTY_NOTICES.md`/`PRIVACY.md`）的自检规则。Gradle 文件其余部分归 `build/apk`。
 - `build/apk` — APK 构建配置：`app/build.gradle.kts` 的版本号/applicationId/签名/`optimization { enable = false }`/依赖与 SDK 级别，根 `build.gradle.kts`、`settings.gradle.kts`、`gradle.properties`、`keystore.properties.example`；仓库没有 Gradle wrapper，CI 用 `gradle/actions` 安装固定版本。
 - `ci/qa` — 日常门禁：`.github/workflows/qa.yml`、`tools/qa_check.py`（APK 出厂体检，`--require-tools`）、`tools/lint_summary.py`（Lint 门禁）、`tools/count_check.py`（测试条数）、`tools/facts_check.py`（关键常量/版本号）；QA 构建用 `.debug` 包名后缀与 `--expect-package` 约定。
-- `ci/emulator` — 云端模拟器门禁：`.github/workflows/emulator-ui.yml`、`.github/scripts/emulator_ui_check.sh`（API 36 AVD、重装 debug APK、UI dump/tap、截图与报告 artifact）。被测的 instrumentation 代码归 `test/instrumentation`。
+- `ci/emulator` — 云端模拟器门禁：`.github/workflows/emulator-ui.yml`、`.github/scripts/emulator_ui_check.sh`（API 37 AVD、重装 debug APK、UI dump/tap、截图与报告 artifact）。被测的 instrumentation 代码归 `test/instrumentation`。
 - `ci/release` — 发布链路：`.github/workflows/build.yml`（`needs: emulator-verify`、签名 Secrets 校验、构建/体检/创建 Release）、`tools/changelog_notes.py`（按 tag 从 CHANGELOG 抽 release notes）、`versionName`/`versionCode` 的来源约定。发版操作步骤见 `docs/release.md`。
 
 ## 测试（test/）

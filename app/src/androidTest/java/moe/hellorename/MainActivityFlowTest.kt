@@ -37,7 +37,7 @@ import java.io.File
 import java.nio.charset.StandardCharsets
 
 /**
- * API 36 模拟器上的主流程 / 生命周期测试（由 QA 与 Release 的模拟器门禁执行）。
+ * API 37 模拟器上的主流程 / 生命周期测试（由 QA 与 Release 的模拟器门禁执行）。
  *
  * 用 FileProvider content:// URI 提供测试源文件，覆盖：
  *  - 分享进入 → 复制完成 → 显示 MD5/SHA-1/SHA-256；

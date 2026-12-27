@@ -4,7 +4,7 @@
 >
 > Verified: 2026-12-05（全量映射：通读 `MainActivity` 的发送/改名/保存段与 `handedOutPaths` 全部读写点、`FileNameUtils.chooseSaveMime`；独立核验 12 条断言，全部 confirmed）
 >
-> Maintained: 2026-12-06（定点刷新：published 守卫、多文件临时授权、`saveTarget` 统一保存名/MIME）
+> Maintained: 2026-12-27（定点刷新：CI 模拟器门禁升到 API 37）
 
 ## 职责
 
@@ -61,5 +61,5 @@
 
 ## 待验证
 
-- API 28 的 SAF 写入（`wt`→`w` 回退、取消清理、重建回调）只靠代码审查；CI 走 API 36 的 MediaStore。
+- API 28 的 SAF 写入（`wt`→`w` 回退、取消清理、重建回调）只靠代码审查；CI 走 API 37 的 MediaStore。
 - `EXTRA_EXCLUDE_COMPONENTS` 在 OEM chooser 上能否排除本应用，未验证。

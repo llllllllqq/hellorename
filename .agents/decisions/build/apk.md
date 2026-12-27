@@ -29,7 +29,7 @@
 - **What**: `buildFeatures.viewBinding = true`，无 Compose；两个 Activity + 两个 XML 布局。
 - **Why**: 两个页面的规模用不到 Compose，也避免引入 Compose 依赖与编译开销；「不加依赖」硬约束。
 - **Tradeoffs**: 状态变化靠手写 View 更新（`setButtonsEnabled` 等）。
-- **Watch out**: 新增依赖前先检查权限/网络；`core-ktx 1.18.0` 是上限（1.19 要求 compileSdk 37）。
+- **Watch out**: 新增依赖前先检查权限/网络；`core-ktx` 当前 1.18.0，1.19+ 已可用（compileSdk 已升 37），但依赖升级与平台升级仍分开验证。
 - **Source**: e294851
 
 ### D4: 签名来源双通道（keystore.properties / env），四件套齐全才建 release 签名

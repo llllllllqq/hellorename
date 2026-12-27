@@ -80,7 +80,7 @@ tools/                     # md2html / qa_check / lint_summary / changelog_notes
 
 ```
 push main / PR ──► QA: gradle test → count_check → lintRelease（lint_summary 门禁）→ agents_check → facts_check → assembleRelease(.debug) → qa_check.py
-                └─► emulator-ui: API 36 AVD connectedDebugAndroidTest + 截图/UI dump
+                └─► emulator-ui: API 37 AVD connectedDebugAndroidTest + 截图/UI dump
 push v* tag ─────► emulator-verify（needs）──► tag→main 校验 → agents_check/facts_check → 单测/Lint 门禁 → 构建/签名/体检 ──► 创建 Release（versionName 来自 tag，versionCode 取 run/floor/上一 Release 的单调最大值）
 ```
 

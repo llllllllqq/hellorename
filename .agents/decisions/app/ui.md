@@ -27,7 +27,7 @@
 ### D3: edge-to-edge 由根布局让出 inset，不靠系统对话框式的全屏
 
 - **What**: Android 15+ 强制 edge-to-edge；两个 Activity 都关掉系统 ActionBar、由根布局按状态栏/导航栏/IME 的 inset 加 padding，顶栏始终在状态栏下方。
-- **Why**: targetSdk 36 下系统不再自动给内容让位；不处理 inset 会让顶栏被状态栏盖住、输入框被键盘遮住。
+- **Why**: targetSdk 36+ 下系统不再自动给内容让位；不处理 inset 会让顶栏被状态栏盖住、输入框被键盘遮住。
 - **Tradeoffs**: 每个页面都要正确消费 insets；改根布局要同步改。
 - **Watch out**: 不要在子 View 上乱加 `fitsSystemWindows`，会把两套 inset 逻辑叠加成双倍留白。
 - **Source**: 6cfbc54、f2f61bc

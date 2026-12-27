@@ -356,7 +356,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * Android 15+ / targetSdk 36 强制 edge-to-edge，不能再靠 windowOptOutEdgeToEdgeEnforcement。
+     * Android 15+ / targetSdk 36+ 强制 edge-to-edge，不能再靠 windowOptOutEdgeToEdgeEnforcement。
      * 根布局用系统栏/IME inset 做 padding：Toolbar 自身仍保持 56dp，状态栏区域只由根布局让出来。
      * API 34 及以下保持旧的状态栏颜色 + fitsSystemWindows 行为，避免改变老系统外观。
      */

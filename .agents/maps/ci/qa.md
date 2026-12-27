@@ -4,7 +4,7 @@
 >
 > Verified: 2026-12-05（全量映射：读 qa.yml、qa_check.py、lint_summary.py，对照 emulator-ui.yml/build.yml/app build，核验 CI run 47522179436 日志；15 条断言 confirmed）
 >
-> Maintained: 2026-12-20（定点刷新：PR 的 debug 签名路径也开 v2/v3）
+> Maintained: 2026-12-27（定点刷新：targetSdk 期望值升到 37）
 
 ## 职责
 
@@ -22,7 +22,7 @@ main push / PR / 手动触发时跑 JVM 单测、Lint（脚本门禁）、构建
 `qa_check.py` 的检查项（分组）：
 
 - zip：无 `keystore.properties`/`local.properties`/`*.jks|keystore|p12|pepk`；manifest/dex/arsc 齐；`assets/readme.html`（>8192 B、含 `<h2`/MIT/Apache-2.0/`id="privacy"`、无 `<img>/<script`）与 `readme.md`；native 库/强制硬件仅 WARN。
-- badging：包名=`--expect-package`、给了 `--expect-version-name` 才比；minSdk 24、targetSdk 36；除 `*.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` 外权限 FAIL（`uses-permission` 与 `uses-permission-sdk-23` 都算）；无 `application-debuggable`。
+- badging：包名=`--expect-package`、给了 `--expect-version-name` 才比；minSdk 24、targetSdk 37；除 `*.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` 外权限 FAIL（`uses-permission` 与 `uses-permission-sdk-23` 都算）；无 `application-debuggable`。
 - manifest：`MainActivity` exported/singleTop、SEND/SEND_MULTIPLE/VIEW/MAIN+LAUNCHER、VIEW 显式 `content`+`*/*`；`AboutActivity` 不导出无 filter；FileProvider 名/authority/exported=false/grantUriPermissions=true/FILE_PROVIDER_PATHS；自用权限 signature 位。
 - 签名：apksigner verify 通过、v2/v3=true；证书 SHA-256 可读，给了 `--expect-cert-sha256` 必须相等（显式传空串判 FAIL）；debug 证书需 `--allow-debug-cert`。
 

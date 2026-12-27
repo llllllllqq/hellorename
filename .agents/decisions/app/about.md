@@ -19,7 +19,7 @@
 ### D2: 用系统 WebView + `loadDataWithBaseURL` 渲染，JS/文件访问/DOM storage 全关
 
 - **What**: `settings.javaScriptEnabled=false`、`allowFileAccess=false`、`allowContentAccess=false`、`domStorageEnabled=false`；HTML 通过 `loadDataWithBaseURL(null, html, "text/html", "utf-8", null)` 加载；主题色在运行时把 `{{BG}}` 等占位符替换成 `#RRGGBB`。
-- **Why**: 文档是本地可信内容，但没必要给 WebView 任何额外能力；`file://` 访问在 targetSdk 36 下本来也受限，关掉最省事。
+- **Why**: 文档是本地可信内容，但没必要给 WebView 任何额外能力；`file://` 访问在 targetSdk 36+ 下本来也受限，关掉最省事。
 - **Tradeoffs**: 没有 JS，README 里的交互/动态内容不会生效（本来也不需要）。
 - **Watch out**: 主题占位符必须全部替换，漏一个会显示字面量；颜色要剥掉 alpha 再格式化成 `#RRGGBB`。
 - **Source**: 155db9c

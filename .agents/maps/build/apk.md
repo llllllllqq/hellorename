@@ -4,7 +4,7 @@
 >
 > Verified: 2026-12-05（全量映射：读根 `build.gradle.kts`、`settings.gradle.kts`、`gradle.properties`、`app/build.gradle.kts` 非 docgen 部分、`keystore.properties.example`、`.gitignore`，对照三个 workflow 与 CI run 47522179436 日志；核验 14 条断言，全部 confirmed）
 >
-> Maintained: 2026-12-20（定点刷新：debug signingConfig 也显式开启 v2/v3，供 PR QA 的无 Secrets 路径使用）
+> Maintained: 2026-12-27（定点刷新：compileSdk/targetSdk 升到 37；core-ktx 仍 1.18.0，约束说明更新）
 
 ## 职责
 
@@ -15,7 +15,7 @@
 - 根 `build.gradle.kts`：`buildscript` 固定 KGP 2.4.21；`com.android.application` 9.4.1 `apply false`；仓库 google/mavenCentral。
 - `settings.gradle.kts`：`pluginManagement`（google/mavenCentral/gradlePluginPortal）；`dependencyResolutionManagement` 设 `FAIL_ON_PROJECT_REPOS`；`include(":app")`。
 - `gradle.properties`：JVM/编码、parallel/caching、`useAndroidX`、`nonTransitiveRClass`、`buildconfig=false`。
-- `app/build.gradle.kts`（除 `androidComponents`）：签名来源、版本号/applicationId、`android {}`（SDK/签名配置/`optimization`/compileOptions 17/viewBinding/lint/packaging）、`kotlin { compilerOptions }` JVM 17、dependencies。
+- `app/build.gradle.kts`（除 `androidComponents`）：签名来源、版本号/applicationId、`android {}`（compileSdk/targetSdk 37、minSdk 24、签名配置/`optimization`/compileOptions 17/viewBinding/lint/packaging）、`kotlin { compilerOptions }` JVM 17、dependencies。
 - `keystore.properties.example`：本地签名模板（4 个 key），被 `.gitignore` 忽略。
 - 缺签名四件套时 `logger.warn` 列出缺项（回退 debug 签名的行为不变，但日志里必须可见）。
 
@@ -48,7 +48,7 @@
 - 版本号三处同步：`app/build.gradle.kts` 默认值、`CHANGELOG.md`、`build.yml` floor（30），并由 `tools/facts_check.py` 机械核对；`qa_check.py` 只把 versionCode 记 INFO。
 - `buildconfig=false`：没有 BuildConfig，不要新增 `BuildConfig.*` 引用；版本号只能走 `PackageManager`。
 - minSdk 24 要求 v2 签名，release 与 debug 两条 signingConfig 的方案配置都与 `qa_check.py` 的 v2/v3 断言耦合，别单独关。
-- core-ktx 固定 1.18.0（1.19 要求 compileSdk 37）；升它必须同步升 compileSdk 并连带 targetSdk/QA 期望。
+- core-ktx 当前 1.18.0；1.19+ 要求 compileSdk 37（当前已满足）。依赖升级与平台升级分开验证，不要顺手改运行时依赖。
 
 ## 已知问题 / 技术债
 

@@ -75,7 +75,7 @@ class ThemeUiTest {
             val toolbar = activity.findViewById<androidx.appcompat.widget.Toolbar>(R.id.toolbar)
             assertEquals(appName, toolbar.title?.toString())
             if (Build.VERSION.SDK_INT >= 35) {
-                // targetSdk 36 在 Android 15+ 强制 edge-to-edge：状态栏区域由根布局 padding 让出，
+                // targetSdk 36+ 在 Android 15+ 强制 edge-to-edge：状态栏区域由根布局 padding 让出，
                 // Toolbar 自身仍是 56dp，但 top 等于根布局的 paddingTop，而不是 0。
                 val root = activity.findViewById<View>(R.id.root)
                 assertTrue("edge-to-edge 下根布局必须让出状态栏", root.paddingTop > 0)

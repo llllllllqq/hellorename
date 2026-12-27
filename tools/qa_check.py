@@ -27,7 +27,7 @@ import zipfile
 
 EXPECTED_PACKAGE = "moe.hellorename"
 EXPECTED_MIN_SDK = 24
-EXPECTED_TARGET_SDK = 36
+EXPECTED_TARGET_SDK = 37
 EXPECTED_ACTIVITY = "moe.hellorename.MainActivity"   # namespace 决定，不随 applicationIdSuffix 变
 EXPECTED_ABOUT_ACTIVITY = "moe.hellorename.AboutActivity"
 EXPECTED_PROVIDER = "androidx.core.content.FileProvider"

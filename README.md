@@ -95,7 +95,7 @@ HelloRename 就是干这件事的：
 
 ### 云端模拟器验证（发布前硬门槛）
 
-`.github/workflows/emulator-ui.yml` 在 GitHub Actions 的 API 36 模拟器上执行 `connectedDebugAndroidTest`：
+`.github/workflows/emulator-ui.yml` 在 GitHub Actions 的 API 37 模拟器上执行 `connectedDebugAndroidTest`：
 
 - **主题门禁**：系统 ActionBar 必须关闭，全屏只有一个应用名标题（防止出现 v1.3.0 那样上下两个标题）；顶栏高度恰好 **56dp**，Android 15+ 强制 edge-to-edge 时由根布局让出状态栏/导航栏/IME inset；浅色模式白底黑字、深色模式黑底白字。
 - **主流程门禁**（v1.3.2 起，v1.5.0 增加校验值，v2.2.0 增加清空缓存，v2.4.0 增加关于页）：分享文件 → 等待复制和校验值计算 → 输入新名字 → `ActivityScenario.recreate()` 后输入/旧文件名/复制状态/MD5/SHA-1/SHA-256 仍在；`ACTION_MAIN` 重进不清空；异常 `EXTRA_STREAM` 不崩溃；`Parcelable[]` 形式仍能识别。
@@ -106,7 +106,7 @@ Release workflow 的 `release` job 通过 `needs: emulator-verify` 依赖这项�
 
 每次 CI 都会对产出的 APK 做一遍硬性检查，任何一项失败就不发版：
 
-- 包名 `moe.hellorename`、版本号与 tag 一致、`minSdk 24`、`targetSdk 36`
+- 包名 `moe.hellorename`、版本号与 tag 一致、`minSdk 24`、`targetSdk 37`
 - 除了 androidx 自用的 `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`（`signature` 级、不向外部应用授权）外**没有任何权限**，一旦多出 `INTERNET`/存储之类就失败
 - `application-debuggable` 不存在
 - `MainActivity` `exported=true`，注册了 `MAIN/LAUNCHER`、`SEND`、`SEND_MULTIPLE`，`launchMode=singleTop`
@@ -156,11 +156,11 @@ gradle assembleRelease                               # 仓库没有 Gradle wrapp
 # 产物：app/build/outputs/apk/release/app-release.apk
 ```
 
-环境：JDK 17、Gradle 9.6.0、AGP 9.4.1、Kotlin 2.4.21、compileSdk 36、targetSdk 36、minSdk 24。单元测试：
+环境：JDK 17、Gradle 9.6.0、AGP 9.4.1、Kotlin 2.4.21、compileSdk 37、targetSdk 37、minSdk 24。单元测试：
 
 ```bash
 gradle test                    # 112 条 JVM 单测（文件名/缓存/流复制/操作代际/校验值/时间戳/多文件截断/路径校验）
-gradle connectedDebugAndroidTest   # 需要模拟器或真机；API 36 门禁，24 条 instrumentation
+gradle connectedDebugAndroidTest   # 需要模拟器或真机；API 37 门禁，24 条 instrumentation
 ```
 
 ## 隐私
@@ -191,7 +191,7 @@ gradle connectedDebugAndroidTest   # 需要模拟器或真机；API 36 门禁，
 - 分享面板弹出后你没法知道对方何时读完文件，所以临时文件已交付的按交付时刻保温 24 小时；未交付的在离开界面 30 分钟后按 10 分钟 TTL 回收。
 - 手动“清空缓存”会覆盖上面两条保温规则：除当前会话外全部删除，可能让其他应用正在读取的旧分享失效（确认框里有提示）。
 - 关于页的文档是**构建时快照**：只随新版本更新，不联网拉取；README 只有中文原文，徽章图片不显示，指向 GitHub 的链接需要联网。
-- SAF 保存路径只在 Android 7–9 使用；多文件在该区间改用目录选择器（`ACTION_OPEN_DOCUMENT_TREE`），在选中的目录里逐个创建文档。API 36 模拟器门禁覆盖 MediaStore 的单文件、多文件、文本、未知兜底和“文件夹转纯文本”；`wt` 回退、截断、取消清理和 API 28 的 SAF 写入仍靠代码审查 + 人工验证。
+- SAF 保存路径只在 Android 7–9 使用；多文件在该区间改用目录选择器（`ACTION_OPEN_DOCUMENT_TREE`），在选中的目录里逐个创建文档。API 37 模拟器门禁覆盖 MediaStore 的单文件、多文件、文本、未知兜底和“文件夹转纯文本”；`wt` 回退、截断、取消清理和 API 28 的 SAF 写入仍靠代码审查 + 人工验证。
 
 ## 仓库结构
 

@@ -24,7 +24,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * 「关于 / 帮助」页的 API 36 模拟器门禁：
+ * 「关于 / 帮助」页的 API 37 模拟器门禁：
  *  - 顶栏问号按钮在清空缓存左侧，点击后进入 AboutActivity，返回回到主界面；
  *  - 构建期生成的 assets/readme.html 真的带了 README、MIT、第三方许可和隐私声明，
  *    且没有远程图片 / 脚本（应用零网络）；

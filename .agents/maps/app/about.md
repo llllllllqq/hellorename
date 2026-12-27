@@ -4,7 +4,7 @@
 >
 > Verified: 2026-12-05（全量映射：通读 `AboutActivity`、`activity_about.xml`、Manifest 声明、`md2html.py`、Gradle 文档任务与 `AboutPageTest`；核验 11 条断言）
 >
-> Maintained: 2026-12-06（定点刷新：来源行仓库地址改为可点链接——`showSourceLine`/`RepoLink`、布局去掉 `textIsSelectable`、`AboutPageTest` 新增 1 条）
+> Maintained: 2026-12-27（定点刷新：CI 模拟器门禁升到 API 37）
 
 ## 职责
 
@@ -59,5 +59,5 @@
 
 - 无 WebView 设备上的 Markdown 兜底没有实测（CI 模拟器带 WebView）。
 - 页内 `#license` 锚点在 `loadDataWithBaseURL(null, …)` 下的实际滚动未真机点过；测试只断言 HTML 里有 `href="#license"`。
-- 来源行链接在 API 24–35 的点击路径没有断言（CI 只跑 API 36）。
+- 来源行链接在 API 24–36 的点击路径没有断言（CI 只跑 API 37）。
 - About 页在 API 35+ 的 inset/顶栏位置没有专门断言（只断言 56dp 与标题）。

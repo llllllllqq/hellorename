@@ -8,11 +8,11 @@
 
 ## Active
 
-### D1: 用 GitHub 托管的 API 36 AVD 跑 instrumentation，作为发布硬门槛
+### D1: 用 GitHub 托管的 API 37 AVD 跑 instrumentation，作为发布硬门槛
 
-- **What**: `emulator-ui.yml` 通过 `reactivecircus/android-emulator-runner` 起 API 36 x86_64 模拟器，执行 `connectedDebugAndroidTest`；QA 与 Release（`needs`）都复用这个 workflow。
+- **What**: `emulator-ui.yml` 通过 `reactivecircus/android-emulator-runner` 起 API 37（`api-level: 37` + `system-image-api-level: 37.0`）x86_64 模拟器，执行 `connectedDebugAndroidTest`；QA 与 Release（`needs`）都复用这个 workflow。
 - **Why**: 零权限、单顶栏、深浅色、主流程这些行为只在真实 Android 运行时成立；本机不跑 Gradle，云端 AVD 是唯一可重复的设备验证。
-- **Tradeoffs**: 每次 10–20 分钟；GitHub runner 偶发 boot 超时；API 36 镜像对 KVM 权限有要求（workflow 里先 udev 放开）。
+- **Tradeoffs**: 每次 10–20 分钟；GitHub runner 偶发 boot 超时；API 37 镜像对 KVM 权限有要求（workflow 里先 udev 放开）；门禁只覆盖 API 37 默认 AVD，旧系统和 sw≥600dp 大屏不在门禁内。
 - **Watch out**: 门禁不过绝不发布；不要用 `continue-on-error` 或跳过 job 的方式绕过。
 - **Source**: 6706c59
 
