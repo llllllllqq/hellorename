@@ -4,15 +4,15 @@
 >
 > Verified: 2026-12-05（全量映射：通读 `emulator-ui.yml`、`emulator_ui_check.sh`、`qa.yml`/`build.yml` 的调用点与 `app/src/androidTest/` 三个测试类；独立核验 11 条断言，全部 confirmed）
 >
-> Maintained: 2026-12-27（定点刷新：AVD 升到 API 37，显式指定镜像 37.0）
+> Maintained: 2026-12-27（定点刷新：AVD 升到 API 37.0，平台/镜像包名均为 android-37.0）
 
 ## 职责
 
-在 GitHub 托管的 API 37（镜像 `37.0`）AVD 上跑 `connectedDebugAndroidTest`，再以浅色/深色各做一次「主界面截图 → 点问号进关于页 → 截图」的取证；任何一步失败都非 0 退出。它是 QA 的并行 job，也是 Release 的硬前置门禁（`needs: emulator-verify`）。
+在 GitHub 托管的 API 37.0 AVD 上跑 `connectedDebugAndroidTest`，再以浅色/深色各做一次「主界面截图 → 点问号进关于页 → 截图」的取证；任何一步失败都非 0 退出。它是 QA 的并行 job，也是 Release 的硬前置门禁（`needs: emulator-verify`）。
 
 ## 入口与关键类型
 
-- `emulator-ui.yml`：只有 `on: workflow_call`，没有 push/PR/dispatch；job `emulator` 限时 30 分钟。步骤：checkout → JDK 17 → setup-gradle 9.6.0 → udev 放开 `/dev/kvm` → `gradle --version` → `reactivecircus/android-emulator-runner@v2`（`api-level: 37` + `system-image-api-level: 37.0`、x86_64、关动画、`-no-window`）执行脚本 → 上传证据。
+- `emulator-ui.yml`：只有 `on: workflow_call`，没有 push/PR/dispatch；job `emulator` 限时 30 分钟。步骤：checkout → JDK 17 → setup-gradle 9.6.0 → udev 放开 `/dev/kvm` → `gradle --version` → `reactivecircus/android-emulator-runner@v2`（`api-level: '37.0'`，平台/镜像包均 `android-37.0`，x86_64、关动画、`-no-window`）执行脚本 → 上传证据。
 - 测试跑完后有 `Instrumentation test count gate`（`tools/count_check.py --android`，与实际条数/文档比对）。
 - `emulator_ui_check.sh`（`set -euxo pipefail`）：先 `gradle --no-daemon connectedDebugAndroidTest`；再从 `app/build/outputs/apk/debug/app-debug.apk` 重装 debug 包并 `pm path moe.hellorename` 验活。
 - `capture`：`cmd uimode night no|yes` → force-stop → `am start -W -n moe.hellorename/.MainActivity` → 截图 → `uiautomator dump` → 断言层级含 `package="moe.hellorename"` → 内嵌 Python 按 `resource-id` 以 `:id/helpButton` 结尾的节点取 bounds 中心点击 → 截图 → 断言含 `resource-id="moe.hellorename:id/aboutVersion"` → 返回。失败先落 logcat。
@@ -43,7 +43,7 @@
 - 关于页 `exported=false`，不能 `am start`，只能点问号；改 `helpButton` 的 id 会让脚本红。
 - 56dp/配色断言在 `ThemeUiTest`，脚本只保证「界面起来且进得去关于页」；截图仅证据、不做像素断言。
 - 上传路径 `app/build/reports/androidTests/` 是 AGP 报告约定，路径变了证据会静默缺失（`if-no-files-found: warn` 不失败）。
-- API 37 的模拟器镜像包名是 `system-images;android-37.0;...`，平台包仍是 `platforms;android-37`；必须保持 `api-level: 37` + `system-image-api-level: 37.0`，不要把 `api-level` 改成 `37.0`（那会去找不存在的平台包）。
+- API 37 的平台包和系统镜像包都带 minor 版本（`platforms;android-37.0` / `system-images;android-37.0;...`）；runner 会用 `api-level` 拼两者，必须写 `'37.0'`，写 `37` 会尝试安装不存在的 `android-37`（首次 API 37 CI 即因此失败）。
 
 ## 已知问题 / 技术债
 
